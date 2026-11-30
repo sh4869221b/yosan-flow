@@ -20,7 +20,7 @@ import {
 import { parseDate } from "#lib/server/validation/day.ts";
 import { assertValidPeriodRange } from "#lib/server/db/budget-period-validation-coordinator.ts";
 
-export type PeriodsRouteDependencies = {
+type PeriodsRouteDependencies = {
   services: InMemoryApiServices;
   tracing?: TracingAdapter;
 };

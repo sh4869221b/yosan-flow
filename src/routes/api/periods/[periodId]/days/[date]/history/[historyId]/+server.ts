@@ -18,7 +18,7 @@ import {
 } from "#lib/server/validation/day.ts";
 import { parsePeriodId } from "#lib/server/validation/month.ts";
 
-export type PeriodDayHistoryMutationRouteDependencies = {
+type PeriodDayHistoryMutationRouteDependencies = {
   services: InMemoryApiServices;
   tracing?: TracingAdapter;
 };

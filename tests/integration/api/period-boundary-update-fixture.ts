@@ -18,7 +18,7 @@ export const UPDATE_REQUEST = {
   budgetYen: 110_000,
 } as const;
 
-export type JsonObject = Readonly<Record<string, unknown>>;
+type JsonObject = Readonly<Record<string, unknown>>;
 export type PreviewBody = {
   readonly error: JsonObject;
   readonly proposal: PeriodBoundaryUpdateProposal;
@@ -125,7 +125,7 @@ export async function addSuccessorEntry(
   );
 }
 
-export type D1BoundaryHarness = {
+type D1BoundaryHarness = {
   readonly db: D1Database;
   readonly put: (body: JsonObject, periodId?: string) => Promise<Response>;
   readonly list: () => Promise<Response>;

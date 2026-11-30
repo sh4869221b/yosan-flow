@@ -53,7 +53,7 @@ export type PeriodSummary = {
   dailyRows: PeriodDailyRow[];
 };
 
-export type BuildPeriodSummaryOptions = {
+type BuildPeriodSummaryOptions = {
   jstToday?: string;
   dailyTotals?: PeriodSummaryDailyTotal[];
 };

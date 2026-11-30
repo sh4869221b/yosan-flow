@@ -4,7 +4,7 @@ import type {
   DailyTotalRow,
 } from "./types";
 
-export type PeriodAwareD1FakeSnapshot = {
+type PeriodAwareD1FakeSnapshot = {
   periods: Map<string, BudgetPeriodRow>;
   dailyTotals: Map<string, DailyTotalRow>;
   dailyOperationHistories: DailyOperationHistoryRow[];

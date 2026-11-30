@@ -16,7 +16,7 @@ export type CalendarDayPresentationInput = {
   readonly disabled: boolean;
 };
 
-export type CalendarDayPresentation = {
+type CalendarDayPresentation = {
   readonly amountLabel: string;
   readonly accessibleLabel: string;
   readonly isSelected: boolean;

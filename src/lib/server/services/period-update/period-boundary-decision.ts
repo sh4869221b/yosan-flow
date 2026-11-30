@@ -15,7 +15,7 @@ import {
   type PeriodUpdateValues,
 } from "#lib/server/services/period-update/period-update-types.ts";
 
-export type PeriodBoundaryDecisionInput = {
+type PeriodBoundaryDecisionInput = {
   readonly target: PeriodSnapshot;
   readonly successors: readonly PeriodSnapshot[];
   readonly predecessor?: PeriodSnapshot | null;

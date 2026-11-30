@@ -16,25 +16,25 @@ import {
   waitForDashboardReady,
 } from "./dashboard-shared";
 
-export type SeededDayEntryPeriod = {
+type SeededDayEntryPeriod = {
   readonly periodId: string;
   readonly todayDate: string;
 };
 
-export type DayEntrySaveResponseOptions = {
+type DayEntrySaveResponseOptions = {
   readonly page: Page;
   readonly modal: Locator;
   readonly periodId: string;
   readonly date: string;
 };
 
-export type OpenDayEntryAndWaitForHistoryOptions = {
+type OpenDayEntryAndWaitForHistoryOptions = {
   readonly page: Page;
   readonly periodId: string;
   readonly date: string;
 };
 
-export type SuccessfulDayEntrySaveOptions = DayEntrySaveResponseOptions & {
+type SuccessfulDayEntrySaveOptions = DayEntrySaveResponseOptions & {
   readonly responseAssertionContext?: string;
 };
 

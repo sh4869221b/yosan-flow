@@ -3,7 +3,7 @@ import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 
 type PeriodStatus = "active" | "closed";
 
-export type PeriodSnapshot = {
+type PeriodSnapshot = {
   readonly id: string;
   readonly startDate: string;
   readonly endDate: string;
@@ -14,7 +14,7 @@ export type PeriodSnapshot = {
   readonly updatedAt: string;
 };
 
-export type PeriodBoundaryAfter = {
+type PeriodBoundaryAfter = {
   readonly id: string;
   readonly startDate: string;
   readonly endDate: string;

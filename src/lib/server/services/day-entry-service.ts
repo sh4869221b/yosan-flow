@@ -41,13 +41,13 @@ export type PeriodDayEntryCommand = {
   memo?: string | null;
 };
 
-export type HistoryMutationCommand = {
+type HistoryMutationCommand = {
   periodId: string;
   date: string;
   historyId: string;
 };
 
-export type UpdateHistoryCommand = HistoryMutationCommand & {
+type UpdateHistoryCommand = HistoryMutationCommand & {
   inputYen: number;
   memo?: string | null;
 };

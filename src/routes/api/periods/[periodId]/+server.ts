@@ -20,7 +20,7 @@ import {
 import { parsePeriodUpdateRequest } from "#lib/server/validation/period-update.ts";
 import { PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR } from "#lib/server/services/period-update/period-update-types.ts";
 
-export type PeriodRouteDependencies = {
+type PeriodRouteDependencies = {
   services: InMemoryApiServices;
   tracing?: TracingAdapter;
 };

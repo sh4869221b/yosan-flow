@@ -23,7 +23,7 @@ import { DayEntryService } from "#lib/server/services/day-entry-service.ts";
 export const DEFAULT_PERIOD_ID = "period-2026-04";
 export const DEFAULT_DATE = "2026-04-20";
 
-export type DayEntryFixture = {
+type DayEntryFixture = {
   readonly databaseClient: DatabaseClient<
     BudgetPeriodRecord,
     DailyTotalRecord,

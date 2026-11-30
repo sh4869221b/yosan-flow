@@ -14,7 +14,7 @@ const OPERATIONS = [
   "history.delete",
 ] as const;
 
-export type Operation = (typeof OPERATIONS)[number];
+type Operation = (typeof OPERATIONS)[number];
 
 const ERROR_CODES = [
   "INVALID_PERIOD_ID",

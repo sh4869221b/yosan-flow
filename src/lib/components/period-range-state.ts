@@ -6,19 +6,19 @@ export type PeriodRange = {
 };
 
 export type PeriodRangeField = "start" | "end";
-export type PeriodRangeDraft = Readonly<{
+type PeriodRangeDraft = Readonly<{
   startDate: string;
   endDate: string;
 }>;
 
-export type PeriodRangeValidation = {
+type PeriodRangeValidation = {
   readonly startError: string | null;
   readonly endError: string | null;
   readonly rangeError: string | null;
   readonly isValid: boolean;
 };
 
-export type PeriodRangeInput = Readonly<{
+type PeriodRangeInput = Readonly<{
   draft: PeriodRangeDraft;
   parsed: PeriodRange;
   calendarValue: PeriodRange;

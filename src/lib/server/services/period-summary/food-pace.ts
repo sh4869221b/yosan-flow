@@ -1,4 +1,4 @@
-export type FoodPaceStatus = "bonus" | "adjustment" | "on_track";
+type FoodPaceStatus = "bonus" | "adjustment" | "on_track";
 
 export type FoodPaceSummary = {
   status: FoodPaceStatus;
