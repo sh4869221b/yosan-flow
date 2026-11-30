@@ -40,7 +40,7 @@ export type PeriodUpdateServiceResult =
       readonly proposal: PeriodBoundaryUpdateProposal;
     };
 
-export type PeriodUpdateServiceDependencies = {
+type PeriodUpdateServiceDependencies = {
   readonly budgetPeriodRepository: BudgetPeriodRepository;
   readonly updateOrdinary: (input: {
     readonly id: string;

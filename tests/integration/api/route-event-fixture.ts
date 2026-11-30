@@ -2,7 +2,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 
 type RouteEvent = Parameters<RequestHandler>[0];
 
-export type RouteEventInput = Readonly<Pick<RouteEvent, "params" | "request">>;
+type RouteEventInput = Readonly<Pick<RouteEvent, "params" | "request">>;
 
 export function createRouteEvent(input: RouteEventInput): RouteEvent {
   const span = {

@@ -46,7 +46,7 @@ export interface DailyTotalRepository {
   ): Effect.Effect<DailyTotalRecord, Error>;
 }
 
-export interface D1DailyTotalRepository {
+interface D1DailyTotalRepository {
   listByPeriodId(
     periodId: string,
   ): Effect.Effect<

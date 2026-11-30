@@ -34,7 +34,7 @@ export function parseHistoryId(value: string | undefined): string {
   return value;
 }
 
-export type DayMutationInput = {
+type DayMutationInput = {
   inputYen: number;
   memo: string | null;
 };

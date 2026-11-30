@@ -4,7 +4,7 @@ import type {
 } from "#lib/dashboard/period-update-api.ts";
 import type { PeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
 
-export type PeriodUpdateConfirmationOwnership = {
+type PeriodUpdateConfirmationOwnership = {
   readonly editedPeriodId: string;
   readonly previousId: string;
   readonly nextId: string;

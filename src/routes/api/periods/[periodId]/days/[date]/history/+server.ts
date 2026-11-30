@@ -10,7 +10,7 @@ import {
   toApiErrorResponse,
 } from "#lib/server/validation/month.ts";
 
-export type PeriodDayHistoryRouteDependencies = {
+type PeriodDayHistoryRouteDependencies = {
   services: InMemoryApiServices;
 };
 

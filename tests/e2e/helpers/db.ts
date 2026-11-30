@@ -6,7 +6,7 @@ type DailySeed = {
   totalUsedYen: number;
 };
 
-export type SeedPeriodInput = {
+type SeedPeriodInput = {
   periodId: string;
   startDate: string;
   endDate: string;

@@ -17,7 +17,7 @@ export const successor = {
   predecessorPeriodId: target.periodId,
 } as const;
 
-export type PublicPeriod = {
+type PublicPeriod = {
   readonly periodId: string;
   readonly startDate: string;
   readonly endDate: string;

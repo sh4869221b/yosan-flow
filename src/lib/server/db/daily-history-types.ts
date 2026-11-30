@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { DatabaseTransaction } from "#lib/server/db/client.ts";
 
-export type DailyOperationType = "add" | "overwrite";
+type DailyOperationType = "add" | "overwrite";
 
 export type DailyHistoryRecord = {
   id: string;

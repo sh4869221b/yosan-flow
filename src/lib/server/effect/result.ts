@@ -7,7 +7,7 @@ type ErrorResponseBody = {
   };
 };
 
-export type ApiErrorResponseResult = {
+type ApiErrorResponseResult = {
   status: number;
   body: ErrorResponseBody;
 };
