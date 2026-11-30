@@ -64,7 +64,7 @@
     "bits-ui": "^2.22.0",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
-    "effect": "^4.1.6",
+    "effect": "^4.1.7",
     "tailwind-variants": "^4.1.0"
   },
   "imports": {
