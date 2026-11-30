@@ -93,7 +93,7 @@ describe("static analysis policy", () => {
       ),
     ).toBe(true);
     const config = await eslint.calculateConfigForFile(filePath);
-    expect(config.rules["svelte/prefer-svelte-reactivity"]).toEqual([2]);
+    expect(config?.rules?.["svelte/prefer-svelte-reactivity"]).toEqual([2]);
     const source = readFileSync(join(repositoryRoot, filePath), "utf8");
     const [withUntrackedMap] = await eslint.lintText(
       `${source}\nexport const untrackedValues = new Map<string, number>();`,
