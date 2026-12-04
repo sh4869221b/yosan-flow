@@ -13,7 +13,7 @@
   "prCreation": "immediate",
   "rangeStrategy": "bump",
   "nodenv": {
-    "managerFilePatterns": ["/^\\.node_version$/"]
+    "managerFilePatterns": ["/^\\.node-version$/"]
   },
   "lockFileMaintenance": {
     "enabled": true,

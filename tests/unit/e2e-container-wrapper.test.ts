@@ -27,7 +27,7 @@ function fixture(imageCached = true) {
     "tooling/ci/container/fonts.conf",
     "tooling/ci/container/font.json",
     "pnpm-lock.yaml",
-    ".node_version",
+    ".node-version",
   ])
     copyFileSync(file, join(cwd, file));
   const fontBytes = Buffer.from("verified font fixture");

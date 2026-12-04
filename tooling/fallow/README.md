@@ -8,7 +8,7 @@ At #352, application
 source was unchanged from [`aba727b`](https://github.com/sh4869221b/yosan-flow/commit/aba727b09bcb86e0262cccdf0e26d08fe2389097).
 The original snapshot was taken on 2026-10-02 with #352's tooling configuration and
 `tests/unit/fallow-config.test.ts`. Runtime/package-manager versions come from
-`.node_version` and `package.json#packageManager`; dependencies come from the lockfile.
+`.node-version` and `package.json#packageManager`; dependencies come from the lockfile.
 The original capture used **3.30.0**. Fallow's current exact pin is defined in
 `package.json`, with the same three-day release-age policy and no exception.
 Renovate can update the exact npm dependency.

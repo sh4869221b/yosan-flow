@@ -43,7 +43,7 @@ export function containerConfig() {
     "Locked Playwright differs from container image; review image.json",
   );
   assert.match(config.nodeDigest, /^sha256:[a-f0-9]{64}$/);
-  const node = readFileSync(".node_version", "utf8").trim();
+  const node = readFileSync(".node-version", "utf8").trim();
   assert.match(node, /^\d+\.\d+\.\d+$/);
   return {
     ...config,

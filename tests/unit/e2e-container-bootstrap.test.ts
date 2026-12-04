@@ -50,7 +50,7 @@ it("prepares integrity-verified pnpm without project dependencies and links its 
       join(cwd, "pnpm-lock.yaml"),
       `---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    packageManagerDependencies:\n      pnpm:\n        specifier: 0.0.0\n        version: 0.0.0\n\npackages:\n\n  pnpm@0.0.0:\n    resolution: {integrity: ${entries[0]}}\n\n  '@pnpm/exe.linux-x64@0.0.0':\n    resolution: {integrity: ${entries[1]}}\n\n---\n${applicationLock}`,
     );
-    writeFileSync(join(cwd, ".node_version"), process.version.slice(1));
+    writeFileSync(join(cwd, ".node-version"), process.version.slice(1));
     mkdirSync(join(cwd, "tooling/ci/container"), { recursive: true });
     copyFileSync(
       "tooling/ci/container/image.json",

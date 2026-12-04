@@ -11,7 +11,7 @@ assert.equal(process.arch, "x64");
 assert.equal(
   process.version,
   `v${config.nodeVersion}`,
-  "Container Node differs from .node_version",
+  "Container Node differs from .node-version",
 );
 const directory = resolve(".tmp-container-e2e");
 mkdirSync(directory, { recursive: true });

@@ -39,7 +39,7 @@ playwright_image=$(node scripts/e2e-container-config.ts playwrightImage)
 node_image=$(node scripts/e2e-container-config.ts nodeImage)
 mkdir -p .tmp-container-e2e/image-context
 cp tooling/ci/container/Dockerfile tooling/ci/container/fonts.conf tooling/ci/container/font.json .tmp-container-e2e/image-context/
-image_key=$(cat tooling/ci/container/Dockerfile tooling/ci/container/fonts.conf tooling/ci/container/font.json tooling/ci/container/image.json .node_version | sha256sum | cut -d' ' -f1)
+image_key=$(cat tooling/ci/container/Dockerfile tooling/ci/container/fonts.conf tooling/ci/container/font.json tooling/ci/container/image.json .node-version | sha256sum | cut -d' ' -f1)
 image="yosan-flow-e2e:$image_key"
 cache_hit=false
 if "$engine" image inspect "$image" >/dev/null 2>&1; then

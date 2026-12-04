@@ -4,7 +4,7 @@
 
 Requirements:
 
-- Node.js: use the version specified in [.node_version](.node_version).
+- Node.js: use the version specified in [.node-version](.node-version).
 - pnpm: use the exact version specified by `packageManager` in [package.json](package.json).
 - Cloudflare account for D1/Workers checks
 

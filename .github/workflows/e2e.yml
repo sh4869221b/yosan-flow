@@ -22,15 +22,15 @@ jobs:
       - name: Set up Node.js for container orchestration
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
 
       - name: Cache E2E pnpm store
         uses: actions/cache@v6
         with:
           path: .tmp-container-store
-          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node_version', 'pnpm-workspace.yaml') }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node_version', 'pnpm-workspace.yaml') }}-
+            pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-
 
       - name: Cache verified Japanese font package
         uses: actions/cache@v6
@@ -86,7 +86,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
 
       - name: Summarize completed E2E job
         shell: bash
