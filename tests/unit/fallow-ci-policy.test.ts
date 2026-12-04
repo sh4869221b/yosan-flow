@@ -41,7 +41,7 @@ describe("Fallow CI wiring", () => {
     );
     const job = workflow.split("  fallow:\n")[1].split("  unit-tests:\n")[0];
     expect(job).toContain("run: pnpm install --frozen-lockfile");
-    expect(job).toContain("node-version-file: .node_version");
+    expect(job).toContain("node-version-file: .node-version");
     expect(job).toContain("cache: pnpm");
     expect(job).toContain("fetch-depth: 0");
     expect(job).toContain("run: pnpm fallow:ci");

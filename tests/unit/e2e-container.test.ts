@@ -18,7 +18,7 @@ describe("container E2E version contract", () => {
       `:v${lockedPlaywright(lockfile)}-noble@sha256:`,
     );
     expect(config.nodeImage).toContain(
-      `:${readFileSync(".node_version", "utf8").trim()}-bookworm-slim@sha256:`,
+      `:${readFileSync(".node-version", "utf8").trim()}-bookworm-slim@sha256:`,
     );
     expect(
       lockedPlaywright(

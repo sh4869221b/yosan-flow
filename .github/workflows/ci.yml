@@ -27,7 +27,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
       - name: Classify complete PR diff
         id: classify
         env:
@@ -50,7 +50,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -76,7 +76,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -104,7 +104,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -137,7 +137,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -160,7 +160,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -188,7 +188,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -213,7 +213,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -242,15 +242,15 @@ jobs:
       - name: Set up Node.js for container orchestration
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
 
       - name: Cache E2E pnpm store
         uses: actions/cache@v6
         with:
           path: .tmp-container-store
-          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node_version', 'pnpm-workspace.yaml') }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node_version', 'pnpm-workspace.yaml') }}-
+            pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-
 
       - name: Cache verified Japanese font package
         uses: actions/cache@v6
@@ -316,7 +316,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node_version
+          node-version-file: .node-version
 
       - name: Record intentional E2E skip
         if: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' }}

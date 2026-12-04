@@ -7,7 +7,7 @@ Wrangler・使い捨て D1・Playwright を同じ container/path で実行しま
 ## 実行
 
 Linux x86_64/amd64、bash、プロジェクト定義の Node が必要です。
-コンテナーの既定は Docker Engine と BuildKit で、GitHub Actions でも変更しません。Node は `.node_version`、pnpm は `package.json#packageManager`、
+コンテナーの既定は Docker Engine と BuildKit で、GitHub Actions でも変更しません。Node は `.node-version`、pnpm は `package.json#packageManager`、
 Playwright の解決版は `pnpm-lock.yaml` が正です。通常開発の手順は変えません。
 
 ```bash
@@ -70,7 +70,7 @@ range だけでなく lock の解決済み Playwright を読み、image tag と�
 @test / Playwright / core、headless revision と実 browser version、FFmpeg
 revision/executable と real video、日本語 font selection/screenshot を確認します。
 
-Node tag は `.node_version` から組み立て、公式 `docker.io/library/node` の
+Node tag は `.node-version` から組み立て、公式 `docker.io/library/node` の
 `nodeDigest` 固定 executable を Noble に取り込み、実行版を再検証します。
 pnpm の版・official registry archive の SHA-512 は既存定義と manager lock を
 再利用する `scripts/pnpm-e2e.ts` で検証し、手作業の別 version 定義を持ちません。

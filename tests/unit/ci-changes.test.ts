@@ -63,7 +63,7 @@ describe("documentation allowlist and NUL parser", () => {
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
-    ".node_version",
+    ".node-version",
     "wrangler.jsonc",
     "playwright.config.ts",
     "vite.config.ts",

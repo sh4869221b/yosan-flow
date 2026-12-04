@@ -91,7 +91,7 @@ Before editing, read `README.md`, `CONTRIBUTING.md`, and every deeper `AGENTS.md
 
 - Read version definitions from the current checkout before installing dependencies or running checks; do not copy version numbers into AGENTS.md or setup documentation, since Renovate updates the definitions.
 - pnpm: use the exact version in `package.json` → `packageManager`.
-- Node.js: use the version in `.node_version`; GitHub Actions reads it through `actions/setup-node` → `node-version-file`.
+- Node.js: use the version in `.node-version`; GitHub Actions reads it through `actions/setup-node` → `node-version-file`, and Cloudflare Workers Builds detects the same file.
 - Dependencies and development tools: `package.json` → `dependencies` / `devDependencies` define requested ranges; `pnpm-lock.yaml` records resolved versions. Run tools through package scripts or `pnpm exec` to use project dependencies.
 - Installation policy lives in `pnpm-workspace.yaml`; automated update policy lives in `renovate.json`. Use `pnpm install --frozen-lockfile` when reproducing CI without updating dependencies.
 - GitHub Actions versions and workflow-specific tool settings live in `.github/workflows/*.yml`. If their pnpm/Node.js settings disagree with the definitions above, report the mismatch rather than selecting a version from old documentation.
