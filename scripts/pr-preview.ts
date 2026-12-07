@@ -92,13 +92,37 @@ function isClosedHere(value: {
   return value.state === "closed" && value.head.repo?.full_name === repo;
 }
 
+function isSameRepositoryRun() {
+  const run = event.workflow_run;
+  const repositoryId = event.repository?.id;
+  return (
+    Number.isSafeInteger(repositoryId) &&
+    run?.repository?.id === repositoryId &&
+    run.head_repository?.id === repositoryId
+  );
+}
+
+function isSuccessfulMainPushCi() {
+  const run = event.workflow_run;
+  return (
+    event.action === "completed" &&
+    run?.path === ".github/workflows/ci.yml" &&
+    run.event === "push" &&
+    run.conclusion === "success" &&
+    event.repository?.default_branch === "main" &&
+    run.head_branch === "main" &&
+    isSameRepositoryRun()
+  );
+}
+
 async function discoverCleanup() {
+  const eventName = process.env.GITHUB_EVENT_NAME;
   assert(
     process.env.GITHUB_REF === "refs/heads/main" &&
-      ["schedule", "workflow_dispatch"].includes(
-        process.env.GITHUB_EVENT_NAME ?? "",
-      ),
-    "Cleanup requires a scheduled or manual main run",
+      (eventName === "schedule" ||
+        eventName === "workflow_dispatch" ||
+        (eventName === "workflow_run" && isSuccessfulMainPushCi())),
+    "Cleanup requires a scheduled or manual main run or successful main push CI",
   );
   const target = resources(1);
   const [databases, previews, closed] = await Promise.all([

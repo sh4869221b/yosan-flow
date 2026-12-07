@@ -199,7 +199,18 @@ jobs:
           PREVIEW_FAILURE: ${{ steps.preview.outputs.failure }}
 
   discover-cleanup:
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    # Keep the workflow_run checks in sync with discoverCleanup's event guard.
+    if: >-
+      ${{ github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+           (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+            github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+            github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+            github.event.repository.default_branch == 'main' &&
+            github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+            github.event.repository.id &&
+            github.event.workflow_run.repository.id == github.event.repository.id &&
+            github.event.workflow_run.head_repository.id == github.event.repository.id)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -62,7 +62,8 @@ migration前、配備直前、配備後、probe後にHEAD/stateを再確認し�
 各runが現在stateを再確認するため、close後の古いrunは再作成しません。
 reopen後の古いclose処理は削除しません。
 
-閉鎖後のcleanupは、信頼済みmainの15分間隔の棚卸し（または Actions の PR Preview → Run workflow → main）で実行します。
+閉鎖後のcleanupは、同一リポジトリのmainへのpushでCIが成功した後と、mainの15分間隔の棚卸しで実行します。
+手動実行には Actions の PR Preview → Run workflow → main を使います。
 公開リポジトリの `pull_request_target` 制限を解除する必要はありません。
 D1と専用親WorkerのPreviewを列挙し、完全一致する名前から抽出した番号を、
 GitHub APIで閉鎖済みと判定された同一リポジトリのPRと突き合わせます。配備と同じPR単位の

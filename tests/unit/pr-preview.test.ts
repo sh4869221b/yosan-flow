@@ -144,6 +144,18 @@ function successfulCI() {
     },
   };
 }
+const successfulMainCI = {
+  action: "completed",
+  repository: { id: 123, default_branch: "main" },
+  workflow_run: {
+    path: ".github/workflows/ci.yml",
+    event: "push",
+    conclusion: "success",
+    head_branch: "main",
+    repository: { id: 123 },
+    head_repository: { id: 123 },
+  },
+};
 
 describe("PR Preview isolation policy", () => {
   it("selects only exact, closed Preview resources without protected/shared D1 IDs", () => {
@@ -204,23 +216,61 @@ describe("PR Preview isolation policy", () => {
 });
 
 describe("PR Preview lifecycle with fake APIs and CLI", () => {
-  it("finds orphan Worker and D1 resources for closed same-repository PRs only", async () => {
-    vi.stubEnv("GITHUB_EVENT_NAME", "schedule");
-    vi.stubEnv("GITHUB_REF", "refs/heads/main");
-    vi.mocked(pages).mockImplementation(async (path) => {
-      if (path.includes("d1/database")) return [db];
-      if (path.endsWith("/previews"))
-        return [{ name: "pr-124" }, { name: "pr-125" }, { name: "pr-126" }];
-      return [
-        ...[123, 124].map((number) => ({ ...state, number, state: "closed" })),
-        { ...state, number: 125 },
-        { state: "closed", number: 126, head: { repo: null } },
-      ];
-    });
-    await run("discover-cleanup");
-    expect(readFileSync(output, "utf8")).toBe("numbers=[123,124]\n");
+  it.each(["schedule", "workflow_dispatch", "workflow_run"])(
+    "finds only closed same-repository Preview resources on %s",
+    async (eventName) => {
+      vi.stubEnv("GITHUB_EVENT_NAME", eventName);
+      vi.stubEnv("GITHUB_REF", "refs/heads/main");
+      if (eventName === "workflow_run") event = successfulMainCI;
+      vi.mocked(pages).mockImplementation(async (path) => {
+        if (path.includes("d1/database")) return [db];
+        if (path.endsWith("/previews"))
+          return [{ name: "pr-124" }, { name: "pr-125" }, { name: "pr-126" }];
+        return [
+          ...[123, 124].map((number) => ({
+            ...state,
+            number,
+            state: "closed",
+          })),
+          { ...state, number: 125 },
+          { state: "closed", number: 126, head: { repo: null } },
+        ];
+      });
+      await run("discover-cleanup");
+      expect(readFileSync(output, "utf8")).toBe("numbers=[123,124]\n");
+      expect(request).not.toHaveBeenCalled();
+      expect(wrangler).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    ["PR CI", { event: "pull_request" }],
+    ["fork CI", { head_repository: { id: 456 } }],
+    ["foreign repository CI", { repository: { id: 456 } }],
+    ["failed CI", { conclusion: "failure" }],
+    ["another branch's CI", { head_branch: "feature" }],
+    ["another workflow", { path: ".github/workflows/other.yml" }],
+    ["missing head repository", { head_repository: null }],
+  ])(
+    "rejects cleanup discovery from %s before using a credential",
+    async (_, overrides) => {
+      vi.stubEnv("GITHUB_REF", "refs/heads/main");
+      event = {
+        ...successfulMainCI,
+        workflow_run: { ...successfulMainCI.workflow_run, ...overrides },
+      };
+      await run("discover-cleanup");
+      expect(process.exitCode).toBe(1);
+      expect(pages).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+      expect(wrangler).not.toHaveBeenCalled();
+    },
+  );
+  it("does not resolve a Preview deployment for a successful main push CI", async () => {
+    event = successfulMainCI;
+    await run("resolve");
+    expect(readFileSync(output, "utf8")).toBe("");
+    expect(pages).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
-    expect(wrangler).not.toHaveBeenCalled();
   });
   it("rejects discovery from non-main events before using a credential", async () => {
     vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
