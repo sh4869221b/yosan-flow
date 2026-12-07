@@ -32,6 +32,33 @@ export function selectDatabase(
   return db;
 }
 
+export function cleanupNumbers(
+  databases: Database[],
+  previews: { name: string }[],
+  closed: number[],
+  protectedIds: string[],
+) {
+  const numbers = new Set<number>();
+  function add(name: string, pattern: RegExp) {
+    const n = Number(pattern.exec(name)?.[1]);
+    if (Number.isSafeInteger(n) && n > 0) numbers.add(n);
+  }
+  for (const db of databases) add(db.name, /^yosan-flow-pr-([1-9][0-9]*)$/);
+  for (const preview of previews) add(preview.name, /^pr-([1-9][0-9]*)$/);
+  return [...new Set(closed)]
+    .filter((n) => numbers.has(n))
+    .filter((n) => {
+      try {
+        selectDatabase(n, databases, protectedIds);
+        return true;
+      } catch {
+        // Ambiguous, invalid, or protected DB identities must not delete their Worker either.
+        return false;
+      }
+    })
+    .sort((a, b) => a - b);
+}
+
 export function configs(
   number: number,
   database: Database,
