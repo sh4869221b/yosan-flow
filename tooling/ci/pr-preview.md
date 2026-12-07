@@ -55,14 +55,18 @@ E2E reset token、ローカルintent、認証secretは渡しません。Observab
 作成とclose cleanupは同じPRのconcurrency groupで直列化し、途中キャンセルしません。
 既存CIの旧run取消しは別workflowなので、配備・削除を中断しません。
 migration前、配備直前、配備後、probe後にHEAD/stateを再確認します。close検出時には
-同じrunでcleanupし、closeイベントも独立してcleanupします。新HEADなら旧runは配備を
+同じrunでcleanupし、定期棚卸しも独立してcleanupします。新HEADなら旧runは配備を
 見送ります。チェック直後のpushとの短い競合では旧版が一時公開され得ますが、新CIが成功後
 同じURLを更新します。新CI失敗時は旧版が残り、コメントのSHAで区別します。
 `queue: max`で後続ジョブによる待機中の削除ジョブの置換を防ぎます。待機上限はPRごとに100件です。
 各runが現在stateを再確認するため、close後の古いrunは再作成しません。
 reopen後の古いclose処理は削除しません。
 
-close（merge含む）は`pull_request_target.closed`を使い、信頼済みmainだけをcheckoutします。
+閉鎖後のcleanupは、信頼済みmainの15分間隔の棚卸し（または Actions の PR Preview → Run workflow → main）で実行します。
+公開リポジトリの `pull_request_target` 制限を解除する必要はありません。
+D1と専用親WorkerのPreviewを列挙し、完全一致する名前から抽出した番号を、
+GitHub APIで閉鎖済みと判定された同一リポジトリのPRと突き合わせます。配備と同じPR単位の
+直列化を利用し、削除の直前にも閉鎖状態を再確認します。1回につき最大32件で、3件ずつ処理します。
 Previewの実在・名前・IDを確認し、公式`wrangler preview delete`で削除します。
 D1は完全一致名から実UUIDを再取得・検証して削除します。既にないリソースだけ成功扱いにし、
 権限/API/上限エラーを不存在として隠しません。Preview削除失敗ならD1は残して再試行可能にします。
@@ -76,7 +80,7 @@ SHAを示します（既存URLが古い可能性あり）。CLIのraw出力、SQ
 1 PRにつきD1を1つ消費し、追加pushでも同じDB/固定URLを再利用します。
 `PR_PREVIEW_MAX_DATABASES` repository variable（既定10）は新規DB作成前の予算ガードです。
 複数PRが同時作成する場合に多少超える可能性があるsoft capです。Cloudflareの実上限/API失敗
-は配備を停止します。公開URLの第三者アクセスもquota/課金対象です。プランの上限・予算通知を
+は配備を停止します（プレビュー数が上限未満でも、アカウント全体のD1枠が埋まれば作成できません）。公開URLの第三者アクセスもquota/課金対象です。プランの上限・予算通知を
 確認し、不要PRをcloseしてください。無料枠や価格を固定値で仮定しません。
 
 途中失敗・タイムアウト・手動キャンセル・Actions停止時は孤児DB/Previewが残る場合があります。
