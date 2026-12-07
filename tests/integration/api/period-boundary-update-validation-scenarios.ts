@@ -27,6 +27,15 @@ const UPDATE_CONFLICT = {
   },
 } as const;
 
+async function createLinkedPeriodPreview() {
+  const fixture = createFixture(NOW);
+  await seedLinkedPeriods(fixture);
+  const preview: PreviewBody = await (
+    await put(fixture, UPDATE_REQUEST)
+  ).json();
+  return { fixture, preview };
+}
+
 describe("linked period boundary validation", () => {
   it.each([
     ["missing fields", { editedPeriodId: TARGET_ID }],
@@ -50,11 +59,7 @@ describe("linked period boundary validation", () => {
   });
 
   it("rejects obsolete side names", async () => {
-    const fixture = createFixture(NOW);
-    await seedLinkedPeriods(fixture);
-    const preview: PreviewBody = await (
-      await put(fixture, UPDATE_REQUEST)
-    ).json();
+    const { fixture, preview } = await createLinkedPeriodPreview();
     const response = await put(fixture, {
       ...UPDATE_REQUEST,
       confirmation: {
@@ -82,11 +87,7 @@ describe("linked period boundary validation", () => {
 
   it("rejects extra and tampered proposal fields without writing", async () => {
     // Given
-    const fixture = createFixture(NOW);
-    await seedLinkedPeriods(fixture);
-    const preview: PreviewBody = await (
-      await put(fixture, UPDATE_REQUEST)
-    ).json();
+    const { fixture, preview } = await createLinkedPeriodPreview();
 
     // When
     const extraResponse = await put(fixture, {
@@ -120,11 +121,7 @@ describe("linked period boundary validation", () => {
 
   it("never falls through to ordinary update when confirmation becomes ordinary", async () => {
     // Given
-    const fixture = createFixture(NOW);
-    await seedLinkedPeriods(fixture);
-    const preview: PreviewBody = await (
-      await put(fixture, UPDATE_REQUEST)
-    ).json();
+    const { fixture, preview } = await createLinkedPeriodPreview();
 
     // When
     const response = await put(fixture, {
@@ -230,11 +227,7 @@ describe("linked period boundary validation", () => {
 
   it("rejects confirm-time successor data atomically", async () => {
     // Given
-    const fixture = createFixture(NOW);
-    await seedLinkedPeriods(fixture);
-    const preview: PreviewBody = await (
-      await put(fixture, UPDATE_REQUEST)
-    ).json();
+    const { fixture, preview } = await createLinkedPeriodPreview();
     expect((await addSuccessorEntry(fixture)).status).toBe(200);
 
     // When
