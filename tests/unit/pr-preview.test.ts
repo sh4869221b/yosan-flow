@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  cleanupNumbers,
   configs,
   names,
   previewUrl,
@@ -145,6 +146,22 @@ function successfulCI() {
 }
 
 describe("PR Preview isolation policy", () => {
+  it("selects only exact, closed Preview resources without protected/shared D1 IDs", () => {
+    expect(
+      cleanupNumbers(
+        [
+          db,
+          { name: "yosan-flow-pr-124", uuid: "protected" },
+          { ...db, name: "production" },
+        ],
+        ["pr-123", "pr-124", "pr-125", "pr-126", "pr-0127", "pr-128-other"].map(
+          (name) => ({ name }),
+        ),
+        [128, 127, 125, 125, 124, 123],
+        ["protected"],
+      ),
+    ).toEqual([125]);
+  });
   it("rejects invalid identities and shared/protected UUIDs", () => {
     for (const value of [0, -1, 1.5, NaN]) expect(() => names(value)).toThrow();
     expect(() => selectDatabase(123, [db], [uuid])).toThrow("Protected");
@@ -187,6 +204,47 @@ describe("PR Preview isolation policy", () => {
 });
 
 describe("PR Preview lifecycle with fake APIs and CLI", () => {
+  it("finds orphan Worker and D1 resources for closed same-repository PRs only", async () => {
+    vi.stubEnv("GITHUB_EVENT_NAME", "schedule");
+    vi.stubEnv("GITHUB_REF", "refs/heads/main");
+    vi.mocked(pages).mockImplementation(async (path) => {
+      if (path.includes("d1/database")) return [db];
+      if (path.endsWith("/previews"))
+        return [{ name: "pr-124" }, { name: "pr-125" }, { name: "pr-126" }];
+      return [
+        ...[123, 124].map((number) => ({ ...state, number, state: "closed" })),
+        { ...state, number: 125 },
+        { state: "closed", number: 126, head: { repo: null } },
+      ];
+    });
+    await run("discover-cleanup");
+    expect(readFileSync(output, "utf8")).toBe("numbers=[123,124]\n");
+    expect(request).not.toHaveBeenCalled();
+    expect(wrangler).not.toHaveBeenCalled();
+  });
+  it("rejects discovery from non-main events before using a credential", async () => {
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    vi.stubEnv("GITHUB_REF", "refs/heads/untrusted");
+    await run("discover-cleanup");
+    expect(process.exitCode).toBe(1);
+    expect(pages).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("does not delete resources if the PR is reopened after discovery", async () => {
+    state.state = "closed";
+    remoteDatabases = [db];
+    previewExists = true;
+    const original = vi.mocked(request).getMockImplementation()!;
+    vi.mocked(request).mockImplementation(async (...args) => {
+      const response = await original(...args);
+      if (args[0].endsWith("/previews/pr-123")) state.state = "open";
+      return response;
+    });
+    await run("cleanup");
+    expect(wrangler).not.toHaveBeenCalled();
+    expect(remoteDatabases).toEqual([db]);
+    expect(readFileSync(output, "utf8")).toBe("");
+  });
   it("requires successful CI Quality checks at the current same-repo HEAD", async () => {
     event = successfulCI();
     await run("resolve");

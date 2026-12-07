@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import {
+  cleanupNumbers,
   configs,
   names,
   previewUrl,
@@ -70,32 +71,51 @@ async function ciTarget() {
   return { number: candidates[0].number, sha: run.head_sha, action: "deploy" };
 }
 async function resolve() {
-  let target;
-  if (event.workflow_run) target = await ciTarget();
-  else {
-    assert(
-      process.env.GITHUB_EVENT_NAME === "pull_request_target" &&
-        event.action === "closed",
-      "Unexpected trigger",
-    );
-    target = {
-      number: event.pull_request.number,
-      sha: event.pull_request.head.sha,
-      action: "cleanup",
-    };
-  }
-  if (!target || !(await eligibleTarget(target))) return;
+  if (process.env.GITHUB_EVENT_NAME !== "workflow_run" || !event.workflow_run)
+    return;
+  const target = await ciTarget();
+  if (!target) return;
+  const value = await pr(target.number);
+  if (
+    value.state !== "open" ||
+    value.head.repo?.full_name !== repo ||
+    value.head.sha !== target.sha
+  )
+    return;
   for (const [key, value] of Object.entries(target)) output(key, value);
 }
-async function eligibleTarget(target: {
-  number: number;
-  sha: string;
-  action: string;
+
+function isClosedHere(value: {
+  state: string;
+  head: { repo?: { full_name: string } | null };
 }) {
-  const value = await pr(target.number);
-  if (value.head.repo?.full_name !== repo) return false;
-  if (target.action === "cleanup") return value.state === "closed";
-  return value.state === "open" && value.head.sha === target.sha;
+  return value.state === "closed" && value.head.repo?.full_name === repo;
+}
+
+async function discoverCleanup() {
+  assert(
+    process.env.GITHUB_REF === "refs/heads/main" &&
+      ["schedule", "workflow_dispatch"].includes(
+        process.env.GITHUB_EVENT_NAME ?? "",
+      ),
+    "Cleanup requires a scheduled or manual main run",
+  );
+  const target = resources(1);
+  const [databases, previews, closed] = await Promise.all([
+    target.databases(),
+    pages(`${target.accountPath}/workers/workers/${workerName}/previews`),
+    pages(`${repository}/pulls?state=closed`),
+  ]);
+  const selected = cleanupNumbers(
+    databases,
+    previews,
+    closed.filter(isClosedHere).map((p) => p.number),
+    protectedIds,
+  );
+  output("numbers", JSON.stringify(selected.slice(0, 32)));
+  console.log(
+    `Closed PR cleanup: ${Math.min(selected.length, 32)} of ${selected.length} eligible.`,
+  );
 }
 
 function resources(number: number) {
@@ -125,6 +145,8 @@ function resources(number: number) {
 type Resources = ReturnType<typeof resources>;
 async function cleanup(target: Resources) {
   stage = "cleanup";
+  if (!isClosedHere(await pr(target.number))) return;
+  const db = await target.find();
   writeFileSync(target.configPath, JSON.stringify(parent));
   const existing = await request(
     target.previewPath,
@@ -139,6 +161,7 @@ async function cleanup(target: Resources) {
         existing.id.length > 0,
       "Unexpected Preview identity",
     );
+    if (!isClosedHere(await pr(target.number))) return;
     wrangler([
       "preview",
       "delete",
@@ -149,7 +172,6 @@ async function cleanup(target: Resources) {
       target.configPath,
     ]);
   }
-  const db = await target.find();
   if (db) {
     const path = `${target.accountPath}/d1/database/${db.uuid}`;
     const actual = await request(path);
@@ -157,6 +179,7 @@ async function cleanup(target: Resources) {
       actual.uuid === db.uuid && actual.name === target.database,
       "Database identity changed",
     );
+    if (!isClosedHere(await pr(target.number))) return;
     await request(path, "DELETE");
   }
   output("cleaned_up", "true");
@@ -255,7 +278,7 @@ async function deployedPreviewUrl(target: Resources) {
 async function operate(number: number) {
   const target = resources(number);
   if (mode === "cleanup") {
-    if ((await pr(number)).state === "closed") await cleanup(target);
+    await cleanup(target);
     return;
   }
   if (!(await current(target))) return;
@@ -336,6 +359,7 @@ async function report(number: number) {
 
 try {
   if (mode === "resolve") await resolve();
+  else if (mode === "discover-cleanup") await discoverCleanup();
   else if (mode === "report") await report(Number(process.env.PR_NUMBER));
   else {
     assert(mode === "deploy" || mode === "cleanup");
