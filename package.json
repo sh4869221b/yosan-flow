@@ -45,7 +45,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.16.0",
     "eslint-plugin-svelte": "^3.24.1",
-    "fallow": "3.53.0",
+    "fallow": "3.54.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
