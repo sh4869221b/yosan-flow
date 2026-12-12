@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ClipboardList } from "@lucide/svelte";
+  import ClipboardList from "@lucide/svelte/icons/clipboard-list";
   import { Button } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
   import "./day-entry-modal.css";

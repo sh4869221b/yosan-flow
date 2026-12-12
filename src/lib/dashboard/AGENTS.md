@@ -1,43 +1,20 @@
-# Dashboard Controller Knowledge Base
+# Dashboard controllers
 
-## Overview
+- `page-controller.svelte.ts` composes period, day-entry and history state from a page-data getter. Share one `PeriodSummaryRevision` across all three.
+- Keep rune state and UI actions in `.svelte.ts`. Use ordinary `.ts` for Effect workflows, trackers and reconciliation. Use `api-urls.ts`, `fetch-json.ts` and the `controller-types.ts` page-type bridge.
+- Start Effects through `runClientEffect`. Release saving flags and queue slots in finalizers, including on interruption.
 
-`src/lib/dashboard/**` owns client-side period selection, modal/history state, API effects, stale-result rejection, and cross-mutation reconciliation.
+## Publishing async results
 
-## Module Map
+- `period-summary-revision.ts` queues mutations per period. Consecutive adds may overlap. History and period changes run exclusively. Preserve queued handoff so the prior result can publish before the next operation captures its revision.
+- Check the relevant period, date, modal generation, request and mutation sequences, and summary revision before updating state. Apply the same ownership checks to retained offscreen results in `retained-history-store.ts`.
+- Reconcile configuration, spending revision and completeness before replacing a summary. Refetch when ambiguous. Keep the selected row, visible history and summary consistent, including after the last history is deleted.
 
-- `page-controller.svelte.ts`: public facade; composes period, day-entry, and history controllers.
-- `*-controller-state.svelte.ts`: rune state and UI-facing actions.
-- `period-summary-revision.ts`: shared revision, mutation sequence, settlement, and per-period queue.
-- `*-mutation-lifecycle.ts`: command orchestration and cleanup.
-- `*-tracker.ts`, `*-reconciliation.ts`: freshness, authoritative refresh, best-summary selection.
-- `retained-history-store.ts`: bounded offscreen mutation results.
-- `api-urls.ts`, `types.ts`, `controller-types.ts`, `fetch-json.ts`: URL, wire DTO, page-type bridge, fetch boundary.
-- `yen-input.ts`: shared component-facing integer-yen parser.
+## Drafts and recovery
 
-## State and Concurrency Rules
+- Keep budget and range drafts and errors independent. A full PUT combines the edited field with the **committed** values of the other fields. Route a boundary proposal to confirmation.
+- Keep raw input until validation. Use `yen-input.ts` so empty input stays distinct from zero. `day-entry-draft-store.ts` keys drafts by period and date for the page lifetime. Reuse the same save key for a retry of that revision. Clear only the submitted revision on success.
+- After successful creation with failed refresh, retain `createdPeriodId`. A day save returning 204 also succeeded. In both cases retry only the missing reads.
+- On resume or reconnect, refresh the period list, selected summary, open history and JST date without discarding edits or stealing focus.
 
-- `createDashboardPageController` must pass one shared `PeriodSummaryRevision` to all three controllers. Do not create independent revisions inside the facade.
-- Freshness depends on period ID, selected date, request sequence, modal generation, summary revision, and mutation sequence. Preserve all relevant ownership checks before publishing async results.
-- Concurrent day-entry `add` operations may overlap; history and period mutations serialize with cross-kind work for the same period.
-- A mutation response is not automatically authoritative. Compare configuration, spending revision, and completeness; refetch when reconciliation is ambiguous or failed.
-- Preserve offscreen success results only when period/date/revision/sequence compatibility still holds.
-- Start client Effects through `runClientEffect`; use Effect finalization to clear saving and queue state.
-
-## UI Contract
-
-- Keep `+page.svelte` thin and build URLs only through `api-urls.ts`.
-- Instantiate the facade from a function reading page data to avoid stale initial capture.
-- Period ID is the summary/day/history key; never infer ownership from month or date alone.
-- Treat empty yen input explicitly; do not rely on `Number("")` or truncating `parseInt` behavior.
-- Keep new user-facing validation/error messages in Japanese unless nearby text is English.
-
-## Structural Guard
-
-- `tests/unit/dashboard-controller-structure.test.ts` enforces required modules and a pure-LOC ceiling for core controller files. Split by responsibility rather than weakening the guard.
-
-## Verification
-
-- State, lifecycle, tracker, revision, or reconciliation changes: `pnpm test:unit` with the matching race/interruption/offscreen suite.
-- Type/rune wiring: `pnpm check`.
-- Browser-visible period/day/history behavior: focused `pnpm test:e2e` coverage.
+Use focused race, interruption and recovery unit tests, `pnpm check` for rune wiring and browser tests for visible transitions. Preserve the module boundaries in `dashboard-controller-structure.test.ts`.

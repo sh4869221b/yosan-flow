@@ -1,4 +1,4 @@
-import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import { drizzle } from "drizzle-orm/d1";
 import { Effect, Semaphore } from "effect";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import * as schema from "#lib/server/db/schema.ts";
@@ -25,9 +25,7 @@ export interface DatabaseClient<P = unknown, D = unknown, H = unknown> {
 
 // Boundary: D1 bindings enter Drizzle here. Repositories may use this for typed
 // SQL construction/row mapping; service/domain rules stay above this layer.
-export function createDrizzleD1Database(
-  db: D1Database,
-): DrizzleD1Database<typeof schema> {
+export function createDrizzleD1Database(db: D1Database) {
   return drizzle(db, { schema });
 }
 

@@ -1,12 +1,9 @@
 import {
+  dayOfMonthLabels,
   fromDateValue,
   MILLISECONDS_PER_DAY,
   toDateValue,
 } from "#lib/utc-date.ts";
-
-const dayOfMonthLabels = Array.from({ length: 31 }, (_, index) =>
-  String(index + 1).padStart(2, "0"),
-);
 
 type DateRange = {
   startTime: number;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   SUCCESSOR_ID,
   TARGET_ID,
@@ -66,6 +66,26 @@ describe("linked period boundary default D1 handler", () => {
       ],
     });
   });
+
+  it.each(["totalDates", "historyDates"] as const)(
+    "rejects displaced successor %s during batched preflight",
+    async (entryDates) => {
+      const harness = createD1BoundaryHarness({
+        [entryDates]: { [SUCCESSOR_ID]: ["2026-07-21"] },
+      });
+      const batch = vi.spyOn(harness.db, "batch");
+
+      const response = await harness.put(UPDATE_REQUEST);
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "PERIOD_HAS_OUT_OF_RANGE_ENTRIES" },
+      });
+      expect(batch.mock.calls.map(([statements]) => statements.length)).toEqual(
+        [2, 2],
+      );
+    },
+  );
 
   it.each([
     [

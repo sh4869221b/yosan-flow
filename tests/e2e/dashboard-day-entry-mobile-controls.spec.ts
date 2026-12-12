@@ -18,6 +18,7 @@ test("fits and scrolls the entry sheet across viewport sizes", async ({
   page,
   request,
 }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 844 });
   const { periodId, todayDate } = await seedCurrentPeriod(request);
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);

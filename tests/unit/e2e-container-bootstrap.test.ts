@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-it("prepares integrity-verified pnpm without project dependencies and links its payload", () => {
+it("prepares pnpm from verified downloads or verified cached archives", () => {
   const cwd = mkdtempSync(join(tmpdir(), "yosan-container-tools-"));
   try {
     const directories = [join(cwd, "bundle"), join(cwd, "native")];
@@ -66,16 +66,42 @@ it("prepares integrity-verified pnpm without project dependencies and links its 
       join(cwd, "mock-fetch.mjs"),
       `import {readFileSync} from 'node:fs';\nglobalThis.fetch = async url => new Response(readFileSync(url === 'https://registry.npmjs.org/pnpm/-/pnpm-0.0.0.tgz' ? 'bundle.tgz' : 'native.tgz'));\n`,
     );
-    const result = spawnSync(
-      process.execPath,
-      ["--import", "./mock-fetch.mjs", "e2e-container-prepare.ts"],
-      { cwd, encoding: "utf8", timeout: 10_000 },
-    );
+    const prepare = () =>
+      spawnSync(
+        process.execPath,
+        ["--import", "./mock-fetch.mjs", "e2e-container-prepare.ts"],
+        { cwd, encoding: "utf8", timeout: 10_000 },
+      );
+    const result = prepare();
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(join(cwd, ".tmp-container-e2e/pnpm/dist/payload"))).toBe(
       true,
     );
+
+    rmSync(join(cwd, ".tmp-container-e2e"), { recursive: true });
+    writeFileSync(
+      join(cwd, "mock-fetch.mjs"),
+      "globalThis.fetch = () => { throw new Error('Unexpected download'); };",
+    );
+    const cached = prepare();
+    expect(cached.error).toBeUndefined();
+    expect(cached.status, cached.stderr).toBe(0);
+    expect(existsSync(join(cwd, ".tmp-container-e2e/pnpm/dist/payload"))).toBe(
+      true,
+    );
+
+    writeFileSync(
+      join(
+        cwd,
+        ".tmp-container-store/manager-archives/exe.linux-x64-0.0.0.tgz",
+      ),
+      "corrupted archive",
+    );
+    const corrupted = prepare();
+    expect(corrupted.error).toBeUndefined();
+    expect(corrupted.status).toBe(1);
+    expect(corrupted.stderr).toContain("pnpm archive integrity mismatch");
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
