@@ -248,7 +248,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .tmp-container-store
-          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-manager-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-
 
