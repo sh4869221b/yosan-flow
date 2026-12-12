@@ -1,42 +1,17 @@
-# Database Layer Knowledge Base
+# Repositories and D1
 
-## Overview
+Use typed Drizzle builders and bind values. Keep raw D1 preparation and execution inside the day-entry writer family allowed by `tests/unit/non-migration-drizzle-guard.test.ts`. Keep D1 and in-memory behavior aligned for ownership, ordering, errors and deletion.
 
-`src/lib/server/db/**` contains repository ports/implementations, the Drizzle D1 adapter and canonical schema, an in-memory transactional client, and the atomic raw-D1 day-entry writer.
+## Writes
 
-## Map
+- In `budget-period-write-d1.ts`, recheck overlap, linkage and displaced entries in the conditional write. Preflight alone cannot protect concurrent changes. Classify a rejected write from fresh reads without retrying it.
+- In `budget-period-boundary-d1.ts`, update both linked periods in one conditional statement. Success changes two rows. A conditional miss changes none.
+- Use `day-entry-writer.ts` for day commands. Compile statements without executing them early. Submit one atomic batch and keep result positions aligned with the writer. Do not compose single-table mutations.
+- Add/overwrite checks matching period, date, amount and mode. Assign per-day `write_order` inside the batch and persist history, total and any retry receipt together. Preserve the range and safe-yen checks in the write.
+- In `day-entry-replay-sql.ts`, keep guarded replay and total changes before the target edit/delete. The final mutation's affected-row count determines success. Order by `write_order` with `rowid` as tie-breaker, including legacy rows with null IDs. Remove the total when the last history disappears.
 
-- `budget-period-*`: period types, D1/in-memory repositories, row mapping, validation coordination.
-- `daily-total-repository.ts`: daily-total ports and D1/in-memory implementations.
-- `daily-history-*`: history ports, D1/in-memory implementations, mapping.
-- `client.ts`: typed Drizzle adapter plus snapshot/queue-based in-memory transaction client.
-- `day-entry-writer*.ts`: public Effect adapter and batch executor.
-- `day-entry-{write,replay}-sql.ts`: raw statements and replay ordering.
-- `schema.ts`: canonical schema for Drizzle Kit generation.
+## Schema and verification
 
-## Repository Rules
-
-- Scope every daily-total/history operation by `budget_period_id` and date; history item mutation also includes ID.
-- Keep period overlap/continuity and out-of-range-entry validation coordinated with the write path. These checks are not fully enforced by D1 constraints and have concurrency sensitivity.
-- Keep D1 and in-memory implementations behaviorally aligned, including error codes, ordering, and deletion semantics.
-- Treat exported single-table D1 mutation methods as repository internals; normal day-entry commands must use the atomic writer rather than composing partial writes.
-
-## Atomic Writer
-
-- New entries batch history insert, total upsert, and the optional idempotency receipt.
-- History edits/deletes batch guarded replay and total writes before the target mutation, whose affected-row count determines whether it succeeded.
-- Replay and history lists use the per-day `write_order` assigned inside the D1 batch. The cutover validates legacy order against the persisted chain and daily total before fencing old writers. See [the cutover runbook](../../../../tooling/database/day-entry-cutover.md).
-- Preserve repeated period/date/mode fields consistently across writer commands; the current types do not make inconsistent combinations impossible.
-- Raw `.prepare` / `db.batch` access is allowed only in the writer family guarded by `tests/unit/non-migration-drizzle-guard.test.ts`.
-
-## Schema Rules
-
-- Change `schema.ts` first; run `pnpm db:generate --name ...` and commit reviewed SQL, snapshot, and journal together.
-- Keep legacy 0001/0002 and the no-op baseline immutable. Apply only with Wrangler; do not add runtime DDL or a second schema source.
-- Preserve the daily-total composite key and history period/date ordering indexes unless the migration explicitly changes the domain model.
-
-## Verification
-
-- Repository mapping/validation: `pnpm test:unit`.
-- SQL shape, batch rollback, replay, same-timestamp order, period scoping: `pnpm test:integration`.
-- Schema changes: `pnpm db:check`, disposable empty/legacy DB verification, `pnpm run cf:migrate:local`, `pnpm test:integration`, and `pnpm check:ci`. See CONTRIBUTING.md migration policy for history/nullability hazards.
+- Follow [Migration policy](../../../../CONTRIBUTING.md#migration-policy). Edit `schema.ts`, run `pnpm db:generate --name <name>` and review SQL, snapshot and journal together. Use `db:generate:custom` for data-only SQL. Preserve legacy files, the no-op baseline, keys, indexes, rowids and replay order.
+- Run `pnpm db:verify` for fresh and legacy upgrades, then affected integration tests and `pnpm check:ci`. Review migration history before local apply. Stop if existing data lacks either legacy migration record. Never use a reset to simulate an upgrade.
+- Exercise SQL changes against SQLite and local D1. Check rollback, ordering, scoping and D1 limits. See [SQL ownership](../../../../tooling/database/sql-usage.md) and the [history cutover](../../../../tooling/database/day-entry-cutover.md).

@@ -1,40 +1,18 @@
-# Components Knowledge Base
+# Dashboard UI
 
-## Overview
+Render typed data and actions from [dashboard controllers](../dashboard/AGENTS.md). Keep API calls and shared state there. Keep pure display helpers near their components.
 
-`src/lib/components/**` renders the period-first dashboard from typed controller data; components do not own API orchestration.
+## Interaction contracts
 
-## Component Map
+- `dashboard/DashboardWorkspace.svelte` composes the header, settings, creation and empty state. Lead with 「今日あと使える金額」. Show today's entry action only when today falls in the selected period. Keep `BudgetSummary` and its `budget/` panels stable across loading, errors and viewport changes.
+- `PeriodCalendar` uses native day buttons and roving focus. 「今日へ戻る」 moves focus without opening an entry. Keep this calendar separate from the form range picker.
+- `PeriodRangePicker` is controlled. The caller owns raw text, validation and submission. Preserve invalid text, partial selection and same-day completion through `PeriodRangeCalendar` and `period-range-selection.ts`.
+- `ResponsiveActionPanel` uses a Dialog sheet through 760px and native `details` above it. Preserve open state and drafts across hydration and resize. Keep boundary confirmation above the settings sheet.
+- Keep the date key inside `DayEntryModal`. Block dismissal while saving, allow new draft edits and restore focus according to the close reason. Keep history edits scoped to the current modal and row.
 
-- Top level: `BudgetSummary`, `PeriodCalendar`, `PeriodRangePicker`, `DayEntryModal`, `HistoryPanel`.
-- `budget/`: period header/form, totals, food-pace panel.
-- `calendar/`: month presentation and pure grid utilities.
-- `dashboard/`: workspace, settings, empty/create-period panels.
-- `day-entry/`: input form, preview, history row.
+## Shared controls and styles
 
-## UI Rules
+- Use project-owned [UI controls](ui/AGENTS.md). Only `ui/**` imports `bits-ui`. Preserve native attributes, refs, Japanese labels, keyboard focus, reduced motion and existing Playwright hooks.
+- Shared UI owns controls and surfaces. Scoped CSS owns feature layout, input groups and business feedback. Remove replaced declarations and their state and responsive variants together.
 
-- Keep the visual hierarchy centered on current-period budget, today's allowance, today's usage, and today's remaining amount.
-- Avoid category-analysis and month-first UI concepts unless explicitly requested.
-- Use nearby Svelte patterns compatible with the version defined in the root `package.json` and pass typed controller data/actions; do not fetch inside components.
-- Preserve Japanese product wording and existing `data-testid` hooks used by Playwright.
-- Prefer accessible labels/roles for user controls; reserve test IDs for stable dynamic structure and values.
-- Keep fixed-format summary elements stable across responsive widths; loading/error text must not create avoidable layout shifts.
-
-## Day Entry and History
-
-- History edit/delete must keep the modal list, selected row, visible daily total, and period summary coherent.
-- Deleting the last history row must not leave a stale or zero tombstone total in the UI.
-- Validate yen input consistently with server rules; browser coercion is not validation.
-- Preserve modal session state against stale save/history responses from a previous period or date.
-
-## Structure
-
-- `tests/unit/budget-summary-structure.test.ts` protects the intentional component split and LOC limits. Extend the existing subcomponent boundaries instead of weakening the guard.
-- Shared non-visual state belongs in `src/lib/dashboard/**`; pure calendar/range helpers may stay beside their components.
-
-## Verification
-
-- Pure utilities: focused unit tests such as `calendar-grid.test.ts` or yen/range tests.
-- Component type/wiring changes: `pnpm check`.
-- Visual or interaction changes: focused Playwright tests while preserving selectors.
+Run `pnpm check` for component wiring, focused unit tests for helpers and container E2E for interaction changes. Preserve `budget-summary-structure.test.ts` and follow [Styling verification](../../../CONTRIBUTING.md#styling-verification) for visual changes.

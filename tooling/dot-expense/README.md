@@ -15,3 +15,14 @@ Before enqueueing, copy the raw `periodId` from the app record, preserving space
 A successful enqueue is not confirmation of a saved expense. Read the application's existing receipt for the exact key using the matching D1 environment; also compare the receipt fingerprint with the expected SHA-256 of `JSON.stringify([periodId,date,"add",inputYen,normalizedMemo])`. If no receipt exists, do not report success. Terminal app rejections are acknowledged without printing response bodies. Network errors, HTTP 429, and 5xx are retried using the same key; other responses are not retried. Logs must not include financial payloads, response bodies, or identifiers.
 
 Disable or remove the named queue consumer to stop future processing without touching the main app or its Access policy. Account-level Cloudflare connector permissions are separate from the consumer's fixed functionality.
+
+## Local tests
+
+From the repository root, run `node --test tooling/dot-expense/worker.test.mjs` for message validation and retry behavior.
+
+For service binding and persistence checks, build the local Worker with the placeholder D1 binding. The HTTP adapter exists only in the test harness.
+
+```bash
+pnpm build
+node --test tooling/dot-expense/local-worker.test.mjs
+```
