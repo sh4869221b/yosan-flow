@@ -6,6 +6,8 @@ import type { DrizzleSQLiteSnapshotJSON } from "drizzle-kit/api";
 
 const project = resolve(import.meta.dirname, "../..");
 const legacy = ["0001_initial.sql", "0002_reset_to_budget_periods.sql"];
+export const historyCutoverMigration =
+  "20261118044543_verify_history_and_fence_writers.sql";
 type Journal = { entries: { idx: number; when: number; tag: string }[] };
 
 function readJson<T>(path: string): T {

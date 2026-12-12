@@ -1,36 +1,20 @@
-# Test Knowledge Base
+# Choosing a test layer
 
-## Overview
+Use the narrowest layer that observes the changed behavior. Cover browser workflows in Playwright and migration safety on disposable databases.
 
-Tests are divided by execution boundary: direct logic/state, handler/service/repository integration, and browser workflow against local Wrangler/D1.
+| Boundary                                                                                | Run from the repository root |
+| --------------------------------------------------------------------------------------- | ---------------------------- |
+| [Unit](unit/) — rules, controller races, architecture, tooling                          | `pnpm test:unit`             |
+| [Integration](integration/AGENTS.md) — services, HTTP handlers, SQL and local D1        | `pnpm test:integration`      |
+| [Migration safety](migrations/AGENTS.md) — history, schema, fresh installs and upgrades | `pnpm db:verify`             |
+| [E2E](e2e/AGENTS.md) — built Worker, isolated D1 and browser interactions               | `pnpm test:e2e`              |
 
-## Layer Selection
+- Run a single Vitest file with `pnpm exec vitest run <path>`. Prefer direct behavioral assertions. Keep period ownership, dates, clocks, IDs and request ordering explicit.
+- Preserve architecture checks, module size limits, reset guards and CI gates. `pnpm test:coverage` reports server/API unit and integration coverage separately from required checks.
+- Migration tests and E2E provision their own databases. Keep developer and remote D1 state out of fixtures.
 
-- `tests/unit/`: pure rules, in-memory services, controller races, API error mapping, architecture/structure guards.
-- `tests/integration/`: service fixtures, DI handler factories, default handlers with a period-aware D1 fake.
-- `tests/e2e/`: visible dashboard behavior against a built Worker and migrated local D1.
-- Use the narrowest layer that observes the changed contract; broad user flows still require E2E.
+## Async unit tests
 
-## Shared Rules
-
-- Prefer direct behavioral assertions over snapshots; the suite currently uses no snapshots.
-- Keep period ownership explicit in fixtures and expectations, especially `budget_period_id` filters.
-- Keep clocks, IDs, and deferred network settlement deterministic.
-- Preserve Japanese UI text and existing `data-testid` contracts used by Playwright.
-- Do not weaken architecture guards, structure LOC limits, or reset-token checks to make a change pass.
-- Coverage includes server/API unit+integration code only and is a visibility check, not a CI gate.
-
-## Commands
-
-```bash
-pnpm test:unit
-pnpm test:integration
-pnpm test:e2e
-pnpm test:coverage
-```
-
-## Local State
-
-- Playwright owns `.tmp-wrangler-state`, `.tmp-xdg-config`, `test-results`, and `playwright-report`.
-- Never commit those artifacts or reuse their state as a test fixture.
-- For migration changes, run `pnpm run cf:migrate:local` before the affected integration/E2E checks.
+- Reuse `createSummary` and `jsonResponse` from `unit/day-entry-controller-test-fixtures.ts`. Control request order with `Promise.withResolvers()` and use `vi.waitFor` for observable transitions. Avoid fixed delays.
+- Assert the relevant period, date, modal session and summary revision before and after release. For lifecycle changes, cover both response orders and failed reconciliation.
+- Restore stubbed globals with `vi.unstubAllGlobals()` in `afterEach`.

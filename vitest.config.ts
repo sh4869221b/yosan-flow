@@ -5,6 +5,7 @@ import viteConfig from "./vite.config.ts";
 export default defineConfig({
   ...viteConfig,
   test: {
+    dir: "tests",
     // Resolve the native Workers import so vi.mock can replace it in Node.
     alias: {
       "cloudflare:workers": fileURLToPath(

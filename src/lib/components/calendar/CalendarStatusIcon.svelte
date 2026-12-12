@@ -10,11 +10,6 @@
   data-status={status}
   aria-hidden="true"
   viewBox="0 0 16 16"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
 >
   {#if status === "past"}
     <path d="M11 3 5 8l6 5" />
@@ -37,8 +32,13 @@
 <style>
   .status-icon {
     color: var(--foreground);
+    fill: none;
     flex: none;
     height: 0.875rem;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
     width: 0.875rem;
   }
 

@@ -1,9 +1,4 @@
-import {
-  expect,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 4173;
@@ -16,7 +11,12 @@ export function getBaseUrl(): string {
 }
 
 export async function waitForDashboardReady(page: Page): Promise<void> {
-  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+  // Check hydration on the next frame instead of backing off between assertions.
+  await page.waitForFunction(
+    () => document.querySelector("main")?.getAttribute("aria-busy") === "false",
+    undefined,
+    { timeout: 5_000 },
+  );
 }
 
 // Geometry assertions must observe the resting surface, including after a

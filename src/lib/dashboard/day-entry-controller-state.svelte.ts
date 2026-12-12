@@ -46,7 +46,7 @@ export function createDayEntryControllerState(
   let modalSaving = $state(false);
   let modalError = $state<string | null>(null);
   let selectedDate = $state<string | null>(null);
-  let selectedRow = $state<DailyRow | null>(null);
+  let selectedRow = $state.raw<DailyRow | null>(null);
   let modalInputYen = $state("");
   let modalInputValue = $state<number | null>(null);
   let modalMemo = $state("");

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Save, X } from "@lucide/svelte";
+  import Save from "@lucide/svelte/icons/save";
+  import X from "@lucide/svelte/icons/x";
   import { tick, type Snippet } from "svelte";
   import { Button } from "#lib/components/ui/button/index.ts";
   import { Input } from "#lib/components/ui/input/index.ts";

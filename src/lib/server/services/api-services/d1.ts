@@ -5,10 +5,7 @@ import { formatJstDate } from "#lib/server/time/jst-format.ts";
 import { createPeriodUpdateService } from "#lib/server/services/period-update/period-update-service.ts";
 import { PeriodNotFoundError } from "#lib/server/services/day-entry-service.ts";
 import { createD1DayEntryService } from "./day-entry-command-service";
-import {
-  assertNoOutOfRangePeriodEntries,
-  createD1ApiServiceRepositories,
-} from "./repositories";
+import { createD1ApiServiceRepositories } from "./repositories";
 import type {
   CreateInMemoryApiServicesInput,
   InMemoryApiServices,
@@ -24,6 +21,7 @@ export function createD1ApiServices(
     budgetPeriodRepository,
     dailyTotalRepository,
     dailyHistoryRepository,
+    assertNoOutOfRangeEntries,
   } = repositories;
   const dayEntryService = createD1DayEntryService({
     budgetPeriodRepository,
@@ -38,8 +36,7 @@ export function createD1ApiServices(
     readonly budgetYen?: number;
   }) =>
     Effect.gen(function* () {
-      yield* assertNoOutOfRangePeriodEntries(
-        repositories,
+      yield* assertNoOutOfRangeEntries(
         periodInput.id,
         periodInput.startDate,
         periodInput.endDate,
@@ -52,13 +49,7 @@ export function createD1ApiServices(
   const updatePeriod = createPeriodUpdateService({
     budgetPeriodRepository,
     updateOrdinary,
-    assertNoOutOfRangeEntries: (periodId, startDate, endDate) =>
-      assertNoOutOfRangePeriodEntries(
-        repositories,
-        periodId,
-        startDate,
-        endDate,
-      ),
+    assertNoOutOfRangeEntries,
     nowIso: () => now().toISOString(),
   });
 

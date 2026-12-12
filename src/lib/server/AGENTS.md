@@ -1,42 +1,13 @@
-# Server Knowledge Base
+# Server boundaries
 
-## Overview
+- Parse HTTP input once in `validation/`. Keep reusable rules in `domain/`, JST date helpers in `time/`, workflows in [services](services/AGENTS.md) and storage checks in [db](db/AGENTS.md).
+- Validate stored dates and yen at the persistence boundary. Use `domain/yen.ts` for safe arithmetic, including replay and period totals. Preserve `YEN_TOTAL_OUT_OF_RANGE` for unsafe totals.
+- Keep repository and service errors close to their owners. Add a distinct error only when callers need a different response or stable code.
 
-`src/lib/server/**` owns period domain rules, Effect services, API validation/error mapping, persistence contracts, and JST date semantics.
+## Effects and telemetry
 
-## Shape
+- Return Effects from services. Use `toEffectError` for unknown failures and `runApiEffect` at the page or API boundary. Preserve typed failures for `toApiErrorResponse`. Defects and interruptions, including finalizer failures, remain internal errors.
+- Use [observability](observability/AGENTS.md) for mutation events and tracing. Resolve tracing per request, outside the D1 service cache.
+- Follow the [README privacy contract](../../../README.md). Use allowlisted events, route templates and span attributes. Never copy amounts, IDs, dates, user input, headers, bodies, SQL, bound values or raw errors into application logs or custom spans. Keep internal causes out of responses.
 
-- `db/`: repositories, Drizzle schema, in-memory transaction client, raw-D1 writer.
-- `services/`: route-facing facade, API-service composition, day-entry commands, period summary.
-- `domain/`: pure budget-period and daily-entry assertions.
-- `validation/`: request parsing and stable API error conversion.
-- `effect/`: error normalization and Effect-to-Promise boundary.
-- `time/`: JST date formatting/comparison.
-
-## Domain Invariants
-
-- Period records use `start_date` / `end_date` and may span months.
-- Daily totals and histories are owned by `budget_period_id`; never query or mutate by date alone.
-- Same-day spending changes today's used/remaining values without recalculating today's bonus/adjustment.
-- Future periods expose no today allowance before their start date.
-- Replay histories in persisted write order within `(budget_period_id, date)`; deleting the last history removes its daily total.
-
-## Effect and Error Boundary
-
-- Service methods return `Effect` values; route/page code executes them with `runApiEffect`.
-- Convert synchronous failures with `toEffectError` and API failures with `toApiErrorResponse`.
-- Keep domain errors near the owning service/repository. Add a new error type only when callers require a stable code or distinct response.
-- Validation is a system boundary concern; keep already-validated domain logic free of duplicate parsing.
-
-## Persistence Boundary
-
-- `db/schema.ts` is canonical for future changes; generate SQL/snapshots with `pnpm db:generate`.
-- Apply SQL with Wrangler only. Preserve legacy 0001/0002 and the no-op Drizzle baseline; no request-time schema creation.
-- Normal queries remain behind repositories/Drizzle. Raw D1 access is restricted by architecture tests to the day-entry writer family.
-
-## Verification
-
-- Domain/repository/service logic: focused `pnpm test:unit`.
-- Route/service/D1 behavior: `pnpm test:integration`.
-- Schema changes: generate/review SQL and metadata, run `pnpm db:check`, verify disposable empty/legacy databases, then local migrations, integration tests, and `pnpm check:ci`.
-- Server/API coverage is available through `pnpm test:coverage` but is not a required CI gate.
+Check domain rules with unit tests and the HTTP boundary with integration tests. Run `pnpm test:coverage` for server/API behavior changes as described in [Verification](../../../CONTRIBUTING.md#verification).

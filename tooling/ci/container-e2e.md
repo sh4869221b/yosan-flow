@@ -74,6 +74,9 @@ Node tag は `.node-version` から組み立て、公式 `docker.io/library/node
 `nodeDigest` 固定 executable を Noble に取り込み、実行版を再検証します。
 pnpm の版・official registry archive の SHA-512 は既存定義と manager lock を
 再利用する `scripts/pnpm-e2e.ts` で検証し、手作業の別 version 定義を持ちません。
+取得済みの archive は `.tmp-container-store/manager-archives` に置き、毎回
+lock の SHA-512 で照合してから展開します。不足分は並行取得します。
+照合に失敗した archive は使用せず、実行を中断します。次回取得するには該当ファイルを削除します。
 依存は frozen lock、release-age/supply-chain/build policy を維持します。
 
 Noto CJK は `container/font.json` の exact package version、サイズ、SHA-256

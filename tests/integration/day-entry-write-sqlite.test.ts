@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
+import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import type {
   D1Database,
   D1PreparedStatement,
@@ -29,7 +30,7 @@ function sqliteHarness(start: string, end: string) {
 }
 
 function write(db: D1Database, date: string, mode: "add" | "overwrite") {
-  const statements = buildDailyEntryStatements(db, {
+  const statements = buildDailyEntryStatements(createDrizzleD1Database(db), {
     mode,
     total: {
       budgetPeriodId: "p",
