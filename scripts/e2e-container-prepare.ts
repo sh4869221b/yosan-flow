@@ -20,6 +20,7 @@ const path = await preparePnpm(
   packageManager,
   readFileSync("pnpm-lock.yaml", "utf8"),
   directory,
+  resolve(".tmp-container-store/manager-archives"),
 );
 assert.equal(
   execFileSync(`${path}/pnpm`, ["--version"], { encoding: "utf8" }).trim(),

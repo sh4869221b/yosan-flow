@@ -1,5 +1,5 @@
 import { and, eq, gte, lte, notExists, sql } from "drizzle-orm";
-import { createDrizzleD1Database } from "#lib/server/db/client.ts";
+import type { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import type {
   D1Database,
   D1PreparedStatement,
@@ -37,10 +37,10 @@ export function prepareDayEntryStatement(
 }
 
 export function buildDailyEntryStatements(
-  db: D1Database,
+  database: Database,
   input: D1DayEntryCommand,
 ): D1PreparedStatement[] {
-  const database = createDrizzleD1Database(db);
+  const db = database.$client;
   const receipt = input.receipt;
   const existingReceipt = receipt && findReceipt(database, receipt);
   const eligible = and(

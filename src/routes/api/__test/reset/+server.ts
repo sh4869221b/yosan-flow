@@ -20,15 +20,11 @@ type ResetCounts = {
 async function getResetCounts(
   database: ReturnType<typeof createDrizzleD1Database>,
 ): Promise<ResetCounts> {
-  const [historyRows] = await database
-    .select({ value: count() })
-    .from(daily_operation_histories_v2);
-  const [dailyTotalRows] = await database
-    .select({ value: count() })
-    .from(daily_totals);
-  const [periodRows] = await database
-    .select({ value: count() })
-    .from(budget_periods);
+  const [[historyRows], [dailyTotalRows], [periodRows]] = await database.batch([
+    database.select({ value: count() }).from(daily_operation_histories_v2),
+    database.select({ value: count() }).from(daily_totals),
+    database.select({ value: count() }).from(budget_periods),
+  ]);
   return {
     budgetPeriods: periodRows.value,
     dailyOperationHistories: historyRows.value,
@@ -66,10 +62,12 @@ export const POST: RequestHandler = async ({ request }) => {
   const database = createDrizzleD1Database(db);
   const startedAt = new Date().toISOString();
   const before = await getResetCounts(database);
-  await database.delete(day_entry_receipts_v2).run();
-  await database.delete(daily_operation_histories_v2).run();
-  await database.delete(daily_totals).run();
-  await database.delete(budget_periods).run();
+  await database.batch([
+    database.delete(day_entry_receipts_v2),
+    database.delete(daily_operation_histories_v2),
+    database.delete(daily_totals),
+    database.delete(budget_periods),
+  ]);
   const after = await getResetCounts(database);
   const completedAt = new Date().toISOString();
 

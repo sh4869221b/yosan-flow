@@ -94,7 +94,7 @@ export function _createPeriodPutHandler(
               const display = await runApiEffect(
                 getDisplayPeriodSummary(
                   dependencies.services,
-                  periodId,
+                  result.period,
                   dependencies.tracing,
                 ),
               );

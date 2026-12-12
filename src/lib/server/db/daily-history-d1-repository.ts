@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { buildD1BudgetPeriodByIdQuery } from "#lib/server/db/budget-period-d1-query.ts";
 import { assertValidBudgetPeriodRow } from "#lib/server/db/budget-period-row-mapper.ts";
 import { createDrizzleD1Database } from "#lib/server/db/client.ts";
-import { dailyEntryOutsideRange } from "#lib/server/db/daily-entry-range-query.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { toDailyHistoryRecord } from "#lib/server/db/daily-history-mapper.ts";
 import type { D1DailyHistoryRepository } from "#lib/server/db/daily-history-types.ts";
@@ -54,28 +53,6 @@ export function createD1DailyHistoryRepository(
           if (!period) return null;
           assertValidBudgetPeriodRow(period);
           return rows.map((row) => toDailyHistoryRecord(row));
-        },
-        catch: toEffectError,
-      });
-    },
-
-    hasEntriesOutsidePeriod(periodId, startDate, endDate) {
-      return Effect.tryPromise({
-        try: async () => {
-          const [row] = await database
-            .select({ id: daily_operation_histories_v2.id })
-            .from(daily_operation_histories_v2)
-            .where(
-              dailyEntryOutsideRange(
-                daily_operation_histories_v2,
-                periodId,
-                startDate,
-                endDate,
-              ),
-            )
-            .limit(1)
-            .all();
-          return Boolean(row);
         },
         catch: toEffectError,
       });

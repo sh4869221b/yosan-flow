@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { periodsUrl } from "#lib/dashboard/api-urls.ts";
 import { getJstToday } from "#lib/dashboard/date.ts";
-import { selectDashboardPeriodId } from "#lib/dashboard/select-dashboard-period.ts";
+import { selectDashboardPeriod } from "#lib/dashboard/select-dashboard-period.ts";
 import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
 import type {
   PeriodOption,
@@ -58,17 +58,13 @@ export function createPeriodResumeRefreshEffect(dependencies: Dependencies) {
       }
       const periods = result.success.periods ?? [];
       dependencies.setPeriods(periods);
-      const selectedId = selectDashboardPeriodId(
-        periods,
-        periodId,
-        getJstToday(),
-      );
-      if (selectedId == null) {
+      const selected = selectDashboardPeriod(periods, periodId, getJstToday());
+      if (selected == null) {
         dependencies.selectEmpty();
         dependencies.publishSummary(null);
         return;
       }
-      yield* dependencies.refreshSummary(selectedId);
+      yield* dependencies.refreshSummary(selected.id);
     });
   }
   return refreshOnResumeEffect;

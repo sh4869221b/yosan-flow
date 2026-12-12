@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { CalendarDays, CalendarPlus } from "@lucide/svelte";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import CalendarPlus from "@lucide/svelte/icons/calendar-plus";
   import { createDashboardPageController } from "#lib/dashboard/page-controller.svelte.ts";
   import BudgetSummary from "#lib/components/BudgetSummary.svelte";
   import { Button } from "#lib/components/ui/button/index.ts";

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { CalendarDays, JapaneseYen, WalletCards } from "@lucide/svelte";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import JapaneseYen from "@lucide/svelte/icons/japanese-yen";
+  import WalletCards from "@lucide/svelte/icons/wallet-cards";
 
   type Props = {
     budgetYen: number;

@@ -71,9 +71,4 @@ export interface D1DailyHistoryRepository {
     date: string,
     budgetPeriodId: string,
   ): Effect.Effect<DailyHistoryRecord[] | null, Error>;
-  hasEntriesOutsidePeriod(
-    periodId: string,
-    startDate: string,
-    endDate: string,
-  ): Effect.Effect<boolean, Error>;
 }
