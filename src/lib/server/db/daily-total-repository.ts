@@ -2,7 +2,6 @@ import { asc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { DatabaseTransaction } from "#lib/server/db/client.ts";
 import { createDrizzleD1Database } from "#lib/server/db/client.ts";
-import { dailyEntryOutsideRange } from "#lib/server/db/daily-entry-range-query.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { daily_totals } from "#lib/server/db/schema.ts";
 import { assertValidDate } from "#lib/server/domain/daily-entry.ts";
@@ -53,11 +52,6 @@ interface D1DailyTotalRepository {
     Pick<DailyTotalRecord, "date" | "budgetPeriodId" | "totalUsedYen">[],
     Error
   >;
-  hasEntriesOutsidePeriod(
-    periodId: string,
-    startDate: string,
-    endDate: string,
-  ): Effect.Effect<boolean, Error>;
 }
 
 function cloneDailyTotal(row: DailyTotalRecord): DailyTotalRecord {
@@ -160,28 +154,6 @@ export function createD1DailyTotalRepository(
             assertValidDate(date);
           }
           return rows;
-        },
-        catch: toEffectError,
-      });
-    },
-
-    hasEntriesOutsidePeriod(periodId, startDate, endDate) {
-      return Effect.tryPromise({
-        try: async () => {
-          const [row] = await database
-            .select({ date: daily_totals.date })
-            .from(daily_totals)
-            .where(
-              dailyEntryOutsideRange(
-                daily_totals,
-                periodId,
-                startDate,
-                endDate,
-              ),
-            )
-            .limit(1)
-            .all();
-          return Boolean(row);
         },
         catch: toEffectError,
       });

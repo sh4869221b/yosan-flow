@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createD1DayEntryWriter } from "#lib/server/db/day-entry-writer.ts";
 import { buildHistoryReplayStatements } from "#lib/server/db/day-entry-replay-sql.ts";
+import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import { applyMigrations, createMigrationDatabase } from "./database";
 import { readMigrations } from "./history";
@@ -313,7 +314,7 @@ describe("history replay totals against SQLite", () => {
   it("builds only one recursive replay and a scoped final persisted-row lookup", () => {
     const d1 = createSqliteD1(db);
     const prepare = vi.spyOn(d1, "prepare");
-    buildHistoryReplayStatements(d1, {
+    buildHistoryReplayStatements(createDrizzleD1Database(d1), {
       ...command,
       historyId: "a-last",
       kind: "delete",
@@ -337,7 +338,7 @@ describe("history replay totals against SQLite", () => {
     seed(db, false);
     const d1 = createSqliteD1(db);
     const results = await d1.batch(
-      buildHistoryReplayStatements(d1, {
+      buildHistoryReplayStatements(createDrizzleD1Database(d1), {
         ...command,
         historyId: "z-first",
         kind: "update",

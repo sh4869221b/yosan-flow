@@ -10,7 +10,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
-import { createDrizzleD1Database } from "#lib/server/db/client.ts";
+import type { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import { prepareDayEntryStatement } from "#lib/server/db/day-entry-write-sql.ts";
 import {
   invalidStoredHistoryYen,
@@ -27,6 +27,8 @@ import type {
   D1PreparedStatement,
 } from "#lib/server/db/d1-types.ts";
 import type { D1DayEntryReplayCommand } from "#lib/server/db/day-entry-writer-types.ts";
+
+type Database = ReturnType<typeof createDrizzleD1Database>;
 
 // Drizzle's SQLite builder has no recursive-CTE API. Keep this one replay
 // expression in SQL: every row depends on the previous row's computed total.
@@ -127,16 +129,16 @@ function buildReplayHistoryTotalsStatement(
 }
 
 export function buildHistoryReplayStatements(
-  db: D1Database,
+  database: Database,
   command: D1DayEntryReplayCommand,
 ): D1PreparedStatement[] {
   // Replay the planned change while its target is still present. Every write
   // is scoped to that target, and the last statement provides its affected count.
   return [
-    buildReplayHistoryTotalsStatement(db, command),
-    buildDailyTotalDeleteWhenHistoryEmptyStatement(db, command),
-    buildReplayedDailyTotalUpsertStatement(db, command),
-    buildHistoryMutationStatement(db, command),
+    buildReplayHistoryTotalsStatement(database.$client, command),
+    buildDailyTotalDeleteWhenHistoryEmptyStatement(database, command),
+    buildReplayedDailyTotalUpsertStatement(database, command),
+    buildHistoryMutationStatement(database, command),
   ];
 }
 
@@ -166,10 +168,7 @@ function remainingHistories(command: D1DayEntryReplayCommand) {
   );
 }
 
-function targetExists(
-  database: ReturnType<typeof createDrizzleD1Database>,
-  command: D1DayEntryReplayCommand,
-) {
+function targetExists(database: Database, command: D1DayEntryReplayCommand) {
   return exists(
     database
       .select({ value: sql`1` })
@@ -186,13 +185,12 @@ function targetExists(
 }
 
 function buildHistoryMutationStatement(
-  db: D1Database,
+  database: Database,
   command: D1DayEntryReplayCommand,
 ): D1PreparedStatement {
-  const database = createDrizzleD1Database(db);
   const identity = historyTarget(command);
   return prepareDayEntryStatement(
-    db,
+    database.$client,
     command.kind === "update"
       ? database
           .update(daily_operation_histories_v2)
@@ -203,12 +201,11 @@ function buildHistoryMutationStatement(
 }
 
 function buildDailyTotalDeleteWhenHistoryEmptyStatement(
-  db: D1Database,
+  database: Database,
   command: D1DayEntryReplayCommand,
 ): D1PreparedStatement {
-  const database = createDrizzleD1Database(db);
   return prepareDayEntryStatement(
-    db,
+    database.$client,
     database.delete(daily_totals).where(
       and(
         eq(daily_totals.budget_period_id, command.budgetPeriodId),
@@ -226,13 +223,12 @@ function buildDailyTotalDeleteWhenHistoryEmptyStatement(
 }
 
 function buildReplayedDailyTotalUpsertStatement(
-  db: D1Database,
+  database: Database,
   command: D1DayEntryReplayCommand,
 ): D1PreparedStatement {
   // Earlier statements in this atomic batch have already persisted replay totals.
-  const database = createDrizzleD1Database(db);
   return prepareDayEntryStatement(
-    db,
+    database.$client,
     database
       .insert(daily_totals)
       .select(

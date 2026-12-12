@@ -7,7 +7,10 @@
 </script>
 
 <script lang="ts">
-  import { Pencil, Save, Trash2, X } from "@lucide/svelte";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Save from "@lucide/svelte/icons/save";
+  import Trash2 from "@lucide/svelte/icons/trash";
+  import X from "@lucide/svelte/icons/x";
   import { onDestroy, tick } from "svelte";
   import { Button } from "#lib/components/ui/button/index.ts";
   import { Input } from "#lib/components/ui/input/index.ts";

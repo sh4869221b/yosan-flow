@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { buildHistoryReplayStatements } from "#lib/server/db/day-entry-replay-sql.ts";
 import { buildDailyEntryStatements } from "#lib/server/db/day-entry-write-sql.ts";
@@ -71,13 +72,14 @@ function validateDailyEntryCommand({
 export function createD1DayEntryWriter(
   input: CreateD1DayEntryWriterInput,
 ): D1DayEntryWriter {
+  const database = createDrizzleD1Database(input.db);
   return {
     writeDailyEntry(command) {
       return Effect.tryPromise({
         try: async () => {
           validateDailyEntryCommand(command);
           const results = await input.db.batch<{ fingerprint?: string }>(
-            buildDailyEntryStatements(input.db, command),
+            buildDailyEntryStatements(database, command),
           );
           const fingerprint = results[3]?.results[0]?.fingerprint;
           if (command.receipt) {
@@ -99,7 +101,7 @@ export function createD1DayEntryWriter(
         try: async () => {
           if (command.kind === "update") requireSafeYen(command.inputYen);
           const results = await input.db.batch(
-            buildHistoryReplayStatements(input.db, command),
+            buildHistoryReplayStatements(database, command),
           );
           return results[3]?.meta.changes === 1;
         },
