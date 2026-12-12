@@ -1,0 +1,1 @@
+CREATE INDEX `idx_daily_histories_period_date_write_order` ON `daily_operation_histories_v2` (`budget_period_id`,`date`,`write_order`);

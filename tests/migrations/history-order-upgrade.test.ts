@@ -6,14 +6,18 @@ import { expect, it } from "vitest";
 import { createD1ApiServices } from "#lib/server/services/api-services/d1.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import { applyMigrations, createMigrationDatabase } from "./database";
-import { readMigrations } from "./history";
+import { historyCutoverMigration, readMigrations } from "./history";
 import { createSqliteD1 } from "./sqlite-d1";
+
+const migrations = readMigrations();
+const beforeHistoryCutover = migrations.filter(
+  ({ name }) => name < historyCutoverMigration,
+);
 
 it("backfills commit order and preserves already-replayed legacy history chains", async () => {
   const db = createMigrationDatabase();
   try {
-    const migrations = readMigrations();
-    applyMigrations(db, migrations.slice(0, -1));
+    applyMigrations(db, beforeHistoryCutover);
     db.exec(`
       INSERT INTO budget_periods (id, start_date, end_date, budget_yen, created_at, updated_at)
         VALUES ('.', '2026-07-01', '2026-07-31', 1000, 'c', 'u'),
@@ -90,7 +94,6 @@ function seedMixedPeriod(db: DatabaseSync) {
 it("replays actual legacy batches, proves the mixed prefix and fences old writes", async () => {
   const db = createMigrationDatabase();
   try {
-    const migrations = readMigrations();
     applyMigrations(db, migrations.slice(0, 3));
     seedMixedPeriod(db);
     const d1 = createSqliteD1(db);
@@ -109,7 +112,7 @@ it("replays actual legacy batches, proves the mixed prefix and fences old writes
     expect(readTotal()).toBe(105);
 
     // Applying just the previous branch's migration picked the incorrect rowid order.
-    applyMigrations(db, migrations.slice(0, -1));
+    applyMigrations(db, beforeHistoryCutover);
     expect(
       db
         .prepare(
@@ -191,8 +194,7 @@ it.each([
 ])("reports %s and rolls back activation", (issue, total) => {
   const db = createMigrationDatabase();
   try {
-    const migrations = readMigrations();
-    applyMigrations(db, migrations.slice(0, -1));
+    applyMigrations(db, beforeHistoryCutover);
     seedMixedPeriod(db);
     db.exec(`
       INSERT INTO daily_operation_histories (id, budget_period_id, date, operation_type,
@@ -239,8 +241,7 @@ it.each([
 it("rejects a database with writes from the interim candidate", () => {
   const db = createMigrationDatabase();
   try {
-    const migrations = readMigrations();
-    applyMigrations(db, migrations.slice(0, -1));
+    applyMigrations(db, beforeHistoryCutover);
     seedMixedPeriod(db);
     db.exec(`
       INSERT INTO day_entry_receipts VALUES ('old-key', 'old-fingerprint');

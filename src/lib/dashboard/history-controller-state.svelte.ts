@@ -35,7 +35,7 @@ export function createHistoryControllerState(
   let historyLoading = $state(false);
   let historyError = $state<string | null>(null);
   let historyMutationVersion = $state(0);
-  let histories = $state<HistoryItem[]>([]);
+  let histories = $state.raw<HistoryItem[]>([]);
   let historyRequestSequence = 0;
   let historySessionGeneration = 0;
   let activeHistoryRequest: { periodId: string; date: string } | null = null;

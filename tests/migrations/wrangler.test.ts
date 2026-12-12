@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { readMigrations } from "./history";
+import { historyCutoverMigration, readMigrations } from "./history";
 import {
   legacyData,
   legacyProjection,
@@ -148,7 +148,11 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
         "blocked",
         "SELECT name FROM d1_migrations ORDER BY id",
       )[0].results.map(({ name }) => name),
-    ).toEqual(migrations.slice(0, -1).map(({ name }) => name));
+    ).toEqual(
+      migrations
+        .filter(({ name }) => name < historyCutoverMigration)
+        .map(({ name }) => name),
+    );
     run("legacy", ["migrations", "apply", "DB"]);
     expect(read("legacy")).toEqual(before);
     run("empty", ["migrations", "apply", "DB"]);

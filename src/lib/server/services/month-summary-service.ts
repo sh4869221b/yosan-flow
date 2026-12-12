@@ -1,6 +1,7 @@
 import { Effect, Fiber } from "effect";
 import { YenTotalOutOfRangeError } from "#lib/server/domain/yen.ts";
 import { toEffectError } from "#lib/server/effect/runtime.ts";
+import type { BudgetPeriodRecord } from "#lib/server/db/budget-period-repository.ts";
 import {
   noopTracing,
   type TracingAdapter,
@@ -18,10 +19,11 @@ export type { InMemoryApiServices } from "#lib/server/services/api-services/type
 
 export function getDisplayPeriodSummary(
   services: InMemoryApiServices,
-  periodId: string,
+  target: string | BudgetPeriodRecord,
   tracing: TracingAdapter = noopTracing,
+  today?: string,
 ) {
-  return getPeriodSummaryFromServices(services, periodId, tracing).pipe(
+  return getPeriodSummaryFromServices(services, target, tracing, today).pipe(
     Effect.map((summary) => ({ summary })),
     Effect.catchIf(
       (error) => error instanceof YenTotalOutOfRangeError,
@@ -40,21 +42,28 @@ export function getDisplayPeriodSummary(
 
 export function getPeriodSummaryFromServices(
   services: InMemoryApiServices,
-  periodId: string,
+  target: string | BudgetPeriodRecord,
   tracing: TracingAdapter = noopTracing,
+  today?: string,
 ): Effect.Effect<PeriodSummary, Error> {
   return withTracingEffect(
     tracing,
     "summary.calculate",
     Effect.gen(function* () {
+      const periodId = typeof target === "string" ? target : target.id;
+      const loadedPeriod = typeof target === "string" ? null : target;
       // Speculate only the independent period read. Capturing its error keeps
       // totals-first failure precedence; the parent owns/cancels the child.
-      const periodRead = yield* Effect.forkChild(
-        Effect.result(services.budgetPeriodRepository.findById(periodId)),
-      );
+      const periodRead = loadedPeriod
+        ? null
+        : yield* Effect.forkChild(
+            Effect.result(services.budgetPeriodRepository.findById(periodId)),
+          );
       const dailyTotals = yield* services.listDailyTotalsByPeriodId(periodId);
-      const jstToday = services.jstToday();
-      const period = yield* Effect.fromResult(yield* Fiber.join(periodRead));
+      const jstToday = today ?? services.jstToday();
+      const period = periodRead
+        ? yield* Effect.fromResult(yield* Fiber.join(periodRead))
+        : loadedPeriod;
       if (!period) {
         return yield* Effect.fail(new PeriodNotFoundError(periodId));
       }

@@ -4,8 +4,11 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -69,33 +72,63 @@ export async function preparePnpm(
   packageManager: string,
   lockfile: string,
   directory: string,
+  archiveDirectory: string,
 ) {
   const sources = pnpmSources(packageManager, lockfile);
+  mkdirSync(archiveDirectory, { recursive: true });
+  const archives = await Promise.all(
+    sources.map(async (source) => {
+      const destination = join(
+        archiveDirectory,
+        `${source.name.split("/").at(-1)}-${source.version}.tgz`,
+      );
+      if (existsSync(destination)) {
+        const archive = readFileSync(destination);
+        verifyPnpmArchive(archive, source.integrity);
+        return archive;
+      }
+      const response = await fetch(source.url, {
+        signal: AbortSignal.timeout(120_000),
+      });
+      assert.ok(
+        response.ok,
+        `pnpm archive download failed: ${response.status}`,
+      );
+      const archive = Buffer.from(await response.arrayBuffer());
+      verifyPnpmArchive(archive, source.integrity);
+      const temporaryDirectory = mkdtempSync(
+        join(archiveDirectory, ".download-"),
+      );
+      try {
+        const archivePath = join(temporaryDirectory, "archive.tgz");
+        writeFileSync(archivePath, archive);
+        renameSync(archivePath, destination);
+      } finally {
+        rmSync(temporaryDirectory, { recursive: true, force: true });
+      }
+      return archive;
+    }),
+  );
   const directories = [
     join(directory, "pnpm-source"),
     join(directory, "pnpm-native"),
   ];
   for (const [index, source] of sources.entries()) {
-    const response = await fetch(source.url, {
-      signal: AbortSignal.timeout(120_000),
-    });
-    assert.ok(response.ok, `pnpm archive download failed: ${response.status}`);
-    const archive = Buffer.from(await response.arrayBuffer());
-    verifyPnpmArchive(archive, source.integrity);
     const destination = directories[index];
     rmSync(destination, { recursive: true, force: true });
     mkdirSync(destination, { recursive: true });
-    const archivePath = join(destination, "source.tgz");
-    writeFileSync(archivePath, archive);
-    execFileSync("tar", [
-      "-xzf",
-      archivePath,
-      "-C",
-      destination,
-      "--strip-components=1",
-      "--no-same-owner",
-    ]);
-    rmSync(archivePath);
+    execFileSync(
+      "tar",
+      [
+        "-xzf",
+        "-",
+        "-C",
+        destination,
+        "--strip-components=1",
+        "--no-same-owner",
+      ],
+      { input: archives[index] },
+    );
     const info = JSON.parse(
       readFileSync(join(destination, "package.json"), "utf8"),
     );

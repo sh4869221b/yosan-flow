@@ -30,9 +30,9 @@ export function createPeriodControllerState(
   const initialState = getInitialPeriodControllerState(data);
   const summaryRequests = createPeriodSummaryRequestTracker(summaryRevision);
 
-  let periods = $state<PeriodOption[]>(initialState.periods);
+  let periods = $state.raw<PeriodOption[]>(initialState.periods);
   let selectedPeriodId = $state<string | null>(initialState.selectedPeriodId);
-  let summary = $state<PeriodSummary | null>(initialState.summary);
+  let summary = $state.raw<PeriodSummary | null>(initialState.summary);
   let summaryLoading = $state(false);
   let summaryError = $state(initialState.summaryError);
   const createState = createPeriodCreateState({

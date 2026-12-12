@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Settings2 } from "@lucide/svelte";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
   import { createDashboardPageController } from "#lib/dashboard/page-controller.svelte.ts";
   import PeriodRangeForm from "./PeriodRangeForm.svelte";
   import BudgetPeriodForm from "./BudgetPeriodForm.svelte";

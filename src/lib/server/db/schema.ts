@@ -93,6 +93,12 @@ export const daily_operation_histories_v2 = sqliteTable(
       table.date,
       desc(table.created_at),
     ),
+    // SQLite's implicit rowid suffix also reverses when scanning for latest.
+    index("idx_daily_histories_period_date_write_order").on(
+      table.budget_period_id,
+      table.date,
+      table.write_order,
+    ),
     check(
       "daily_operation_histories_operation_type_allowed",
       sql`${table.operation_type} IN ('add', 'overwrite')`,

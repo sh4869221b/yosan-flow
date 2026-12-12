@@ -23,6 +23,7 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   page,
   request,
 }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 844 });
   await seedBoundaryPair(request);
   await gotoTarget(page);

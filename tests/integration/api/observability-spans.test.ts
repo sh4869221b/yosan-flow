@@ -8,7 +8,7 @@ import {
   type NativeTracing,
 } from "#lib/server/observability/tracing.ts";
 import { POST } from "../../../src/routes/api/periods/+server";
-import { GET } from "../../../src/routes/api/periods/[periodId]/+server";
+import { GET, PUT } from "../../../src/routes/api/periods/[periodId]/+server";
 import { load } from "../../../src/routes/+page.server";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
 import { createFixture } from "./periods-fixture";
@@ -414,7 +414,8 @@ describe("business spans around actual mutation work", () => {
     vi.stubEnv("YOSAN_FLOW_FORCE_IN_MEMORY_DEV", undefined);
     const { native, spans } = recordingTracing();
     cloudflareRuntime.tracing = native;
-    cloudflareRuntime.env = { DB: createPeriodAwareD1Fake() };
+    const preparedSql: string[] = [];
+    cloudflareRuntime.env = { DB: createPeriodAwareD1Fake(preparedSql) };
     vi.spyOn(console, "log").mockImplementation(() => {});
     expect((await POST(event("POST", period))).status).toBe(201);
     expect(spans[0]?.name).toBe("api.budget_period.create");
@@ -434,6 +435,7 @@ describe("business spans around actual mutation work", () => {
       },
     ]);
     spans.length = 0;
+    preparedSql.length = 0;
     const page = await load({
       ...event("GET", undefined),
       route: { id: "/" },
@@ -443,8 +445,9 @@ describe("business spans around actual mutation work", () => {
     });
     expect(page).toMatchObject({
       selectedPeriodId: period.id,
-      summary: { periodId: period.id },
+      summary: { periodId: period.id, budgetYen: period.budgetYen },
     });
+    expect(preparedSql).toHaveLength(3);
     expect(spans).toEqual([
       {
         name: "summary.calculate",
@@ -461,5 +464,15 @@ describe("business spans around actual mutation work", () => {
     ]);
     // Reusing the same D1 service must never retain the prior request's tracing.
     expect(spans).toHaveLength(1);
+
+    preparedSql.length = 0;
+    const budgetYen = period.budgetYen + 1000;
+    const updated = await PUT(event("PUT", { budgetYen }));
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      periodId: period.id,
+      budgetYen,
+    });
+    expect(preparedSql).toHaveLength(2);
   });
 });

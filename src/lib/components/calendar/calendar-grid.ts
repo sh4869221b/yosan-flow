@@ -6,7 +6,7 @@
  */
 
 import {
-  fromDateValue,
+  dayOfMonthLabels,
   MILLISECONDS_PER_DAY,
   toDateValue,
 } from "#lib/utc-date.ts";
@@ -63,13 +63,14 @@ export function buildMonths(
     const key = monthDate.toISOString().slice(0, 7);
     const label = monthFormatter.format(monthDate);
     let weekday = monthDate.getUTCDay();
+    let day = monthDate.getUTCDate();
     const nextMonth = monthDate.setUTCMonth(monthDate.getUTCMonth() + 1, 1);
     const monthEnd = Math.min(endTime, nextMonth - MILLISECONDS_PER_DAY);
     const weeks: CalendarMonth["weeks"] = [];
     while (cursor <= monthEnd) {
       const week = Array<string | null>(7).fill(null);
-      for (; weekday < week.length && cursor <= monthEnd; weekday++) {
-        week[weekday] = fromDateValue(cursor);
+      for (; weekday < week.length && cursor <= monthEnd; weekday++, day++) {
+        week[weekday] = `${key}-${dayOfMonthLabels[day - 1]}`;
         cursor += MILLISECONDS_PER_DAY;
       }
       weeks.push(week);

@@ -103,6 +103,7 @@ for (const variant of ["initial", "additional"] as const) {
     await waitForDashboardReady(page);
     if (variant === "additional") {
       await page.getByText("次の予算期間を作成する").click();
+      await expect(page.getByTestId("create-period-range-start")).toBeVisible();
     }
     const prefix = variant === "initial" ? "initial-period" : "create-period";
     expect(
