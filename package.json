@@ -35,7 +35,7 @@
     "test:e2e:worker": "svelte-kit sync && playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-cloudflare": "^9.1.0",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
