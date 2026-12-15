@@ -620,6 +620,14 @@ only its `complexity_moderate` entry was removed from both baseline maps.
 Real SQLite replay, ordering, isolation and rollback tests preserve the contract;
 no new exception, suppression, threshold change or bulk refresh was introduced.
 
+On 2026-12-15, Fallow 3.56.0 and [3.57.0](https://github.com/fallow-rs/fallow/blob/v3.57.0/CHANGELOG.md#3570---2026-12-11)
+reported the same 51 health findings on `cd95963` (8 critical, 16 high, 27 moderate).
+The #619 extraction left a stale `period-summary-calculator.ts` / `<anonymous>`
+identity after its file count was removed. In `DashboardWorkspace.svelte`, #511
+reduced estimated CRAP for the `tick().then` callback at line 225 from 56 to 42.
+It remains an H2 finding. Both maps now count one fewer high and one more
+moderate finding. Restoring either pre-change file trips the revised gate.
+
 ## Native baseline files and review workflow
 
 `dead-code.baseline.json`, `dupes.baseline.json`, and `health.baseline.json` are the
