@@ -76,8 +76,6 @@ export function configs(
     binding: "DB",
     database_name: names(number).database,
     database_id: database.uuid,
-    migrations_dir: migrationsDir,
-    migrations_pattern: `${migrationsDir}/*.sql`,
   };
   assert(database.name === binding.database_name);
   const common = {
@@ -100,7 +98,14 @@ export function configs(
         d1_databases: [binding],
       },
     },
-    migration: { ...common, d1_databases: [binding] },
+    migration: [
+      "d1",
+      "migrations",
+      "apply",
+      binding.database_id,
+      "--dir",
+      migrationsDir,
+    ],
   };
 }
 

@@ -22,11 +22,11 @@ Start the Vite development server:
 pnpm dev
 ```
 
-For Workers-like local execution, use Wrangler:
+Run the built Worker locally through the Cloudflare adapter:
 
 ```bash
 pnpm build
-pnpm wrangler dev --config wrangler.jsonc
+pnpm exec vite preview --mode local-build
 ```
 
 When `wrangler.jsonc` bindings change, regenerate checked-in Worker types:
@@ -598,7 +598,7 @@ do not set this CI-only flag manually. Generated output is never shared across
 shards, and each shard owns its disposable local D1. Revert this migration as a
 reviewed change for rollback; do not relax the prebuild or reset guards.
 
-Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent hosted runners, with one Playwright worker and runner-local Wrangler/D1 state per shard. `fail-fast: false` lets the other shard finish after a failure, and `Quality checks` requires both CI shards to succeed. The **E2E timing summary** runs after both shards complete and publishes a separate section for each shard. Open the workflow run's summary or the `Summarize completed E2E job` log for timing, outcome counts and the five slowest individual tests in each shard.
+Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent hosted runners, with one Playwright worker and runner-local D1 state per shard. `fail-fast: false` lets the other shard finish after a failure, and `Quality checks` requires both CI shards to succeed. The **E2E timing summary** runs after both shards complete and publishes a separate section for each shard. Open the workflow run's summary or the `Summarize completed E2E job` log for timing, outcome counts and the five slowest individual tests in each shard.
 
 - **Job** is the completed E2E job's `completed_at - started_at`, excluding queue time and the dependent summary job. It includes the measurement upload.
 - **E2E step** is the existing `pnpm test:e2e` step interval. Every other completed step has its own interval; their sum need not equal job wall-clock.
@@ -738,7 +738,7 @@ Run E2E locally when a change affects browser workflows:
 pnpm test:e2e
 ```
 
-Playwright applies local D1 migrations before starting the local Wrangler server, then resets D1 data before each test through a guarded E2E-only endpoint.
+Playwright applies local D1 migrations with cf before starting Vite preview in `e2e` mode, then resets D1 data before each test through a guarded E2E-only endpoint.
 
 Check unit/integration coverage for server and API code:
 
@@ -749,7 +749,7 @@ pnpm test:coverage
 ### Migration policy
 
 `src/lib/server/db/schema.ts` is the canonical schema for future changes. Generate
-SQL and metadata with the repository-pinned Drizzle Kit; apply SQL with Wrangler.
+SQL and metadata with the repository-pinned Drizzle Kit; apply SQL through the environment-specific scripts.
 Application queries remain behind Drizzle/repositories, with no runtime migrator
 or request-time schema bootstrap. Never use Drizzle `push` or `migrate` against D1.
 
@@ -767,10 +767,9 @@ SQL inventory, atomic-writer exceptions, D1 limits and verification boundaries.
   adoption. Never regenerate this baseline or apply the discarded initial CREATEs.
 - Drizzle's `_journal.json` starts at index 0 for this baseline. It intentionally
   does not claim the two legacy files. Preserve journal/snapshot IDs and history.
-  Wrangler separately records every applied SQL filename in `d1_migrations`.
-- All D1 bindings explicitly use `migrations_dir: "migrations"` and the flat
-  `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts numerically after
-  `0001` and `0002`; metadata JSON is never applied by Wrangler. Never switch back
+  Wrangler and cf share a ledger that records every applied SQL filename in `d1_migrations`.
+- Wrangler and cf both use the flat `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts numerically after
+  `0001` and `0002`; metadata JSON is never applied. Never switch back
   to index prefixes, move files, or use `wrangler d1 migrations create` alongside
   Drizzle generation. Generate sequentially; verify filenames and journal order
   after parallel branch work or timestamp collisions before applying anything.
@@ -855,8 +854,8 @@ The checks deliberately cover different failure modes:
   review, never weakening assertions just to obtain a pass. Additive columns are
   accepted without dropping the original-column preservation checks.
 - **Runtime:** run default API/repository/atomic writer SQL through a real SQLite
-  D1 adapter, and separately run actual Wrangler local D1 migrations on fresh and
-  legacy-seeded state. Repeated apply must retain records/data. The adapter is not
+  D1 adapter, and separately run cf local D1 migrations on fresh and
+  Wrangler-seeded legacy state. Repeated apply must retain records/data. The adapter is not
   the D1 runtime; Wrangler/E2E coverage remains necessary.
 
 Negative controls prove missing SQL/snapshot generation, immutable-history edits,
@@ -912,8 +911,11 @@ modes and disable resource provisioning. Append `--dry-run` to inspect the build
 before deployment. Only the production SSR build generates source maps.
 Use `pnpm build` for local testing because Vite defaults to production mode.
 
-Keep `wrangler.jsonc` and Wrangler for D1 migration file selection, local Worker
-tests, PR Preview packaging, types, tail and rollback. Keep both configs in sync.
+Remote D1 scripts pass the matching `cloudflare.config.ts` database ID to cf.
+The migration `--dry-run` checks arguments only. Keep Wrangler for the existing
+local D1 ID (cf rejects the nil UUID), ledger compatibility tests, checked-in
+runtime types, PR Preview packaging and deployment with `--ignore-base-config`,
+and rollback. Keep both configs in sync.
 Before deploying, verify Access and compare the target D1 ID with the existing
 database and the corresponding Wrangler environment. Never deploy the placeholder.
 

@@ -59,9 +59,9 @@ export async function pages(path: string, key?: string): Promise<any[]> {
   }
 }
 
-export function wrangler(args: string[]) {
+export function runCli(tool: "cf" | "wrangler", args: string[]) {
   try {
-    return execFileSync("pnpm", ["exec", "wrangler", ...args], {
+    return execFileSync("pnpm", ["exec", tool, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 16 * 1024 * 1024,
@@ -70,7 +70,7 @@ export function wrangler(args: string[]) {
   } catch {
     // Never publish raw CLI output: it may contain user data, SQL or secrets.
     throw new Error(
-      `Wrangler ${args.slice(0, 3).join(" ")} failed; inspect Cloudflare resource status before retrying`,
+      `${tool} ${args.slice(0, 3).join(" ")} failed; inspect Cloudflare resource status before retrying`,
     );
   }
 }

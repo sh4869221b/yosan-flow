@@ -9,7 +9,7 @@ import {
   selectDatabase,
   workerName,
 } from "./pr-preview-policy.ts";
-import { pages, request, wrangler } from "./pr-preview-api.ts";
+import { pages, request, runCli } from "./pr-preview-api.ts";
 import type { Database } from "./pr-preview-policy.ts";
 
 const repo = process.env.GITHUB_REPOSITORY;
@@ -163,7 +163,6 @@ function resources(number: number) {
     find,
     previewPath: `${accountPath}/workers/workers/${workerName}/previews/${preview}`,
     configPath: `.tmp-pr-preview-${number}.json`,
-    migrationPath: `.tmp-pr-migration-${number}.json`,
   };
 }
 type Resources = ReturnType<typeof resources>;
@@ -186,7 +185,7 @@ async function cleanup(target: Resources) {
       "Unexpected Preview identity",
     );
     if (!isClosedHere(await pr(target.number))) return;
-    wrangler([
+    runCli("wrangler", [
       "preview",
       "delete",
       "--name",
@@ -315,23 +314,14 @@ async function operate(number: number) {
   const db = await ensureDatabase(target);
   const generated = configs(number, db, parent, inputDir);
   writeFileSync(target.configPath, JSON.stringify(generated.preview));
-  writeFileSync(target.migrationPath, JSON.stringify(generated.migration));
   stage = "isolation";
   await validateLatest(target, db);
   if (!(await current(target))) return;
   stage = "migration";
-  wrangler([
-    "d1",
-    "migrations",
-    "apply",
-    "DB",
-    "--remote",
-    "--config",
-    target.migrationPath,
-  ]);
+  runCli("cf", generated.migration);
   if (!(await current(target))) return;
   stage = "deploy";
-  wrangler([
+  runCli("wrangler", [
     "preview",
     "--name",
     target.preview,

@@ -9,12 +9,12 @@ import {
   previewUrl,
   selectDatabase,
 } from "../../scripts/pr-preview-policy.ts";
-import { pages, request, wrangler } from "../../scripts/pr-preview-api.ts";
+import { pages, request, runCli } from "../../scripts/pr-preview-api.ts";
 
 vi.mock("../../scripts/pr-preview-api.ts", () => ({
   pages: vi.fn(),
   request: vi.fn(),
-  wrangler: vi.fn(),
+  runCli: vi.fn(),
 }));
 const uuid = "11111111-1111-4111-8111-111111111111";
 const db = { name: "yosan-flow-pr-123", uuid };
@@ -87,10 +87,11 @@ beforeEach(() => {
     if (path.includes("/comments")) return {};
     throw new Error(`Unexpected fake API: ${method} ${path}`);
   });
-  vi.mocked(wrangler).mockImplementation((args) => {
+  vi.mocked(runCli).mockImplementation((tool, args) => {
+    expect(tool).toBe(args[0] === "d1" ? "cf" : "wrangler");
     commands.push(args);
     if (args[0] === "d1") {
-      const migration = JSON.parse(readFileSync(args.at(-1)!, "utf8"));
+      const migration = args;
       const preview = JSON.parse(
         readFileSync(".tmp-pr-preview-123.json", "utf8"),
       );
@@ -118,8 +119,7 @@ beforeEach(() => {
 afterEach(() => {
   process.argv = argv;
   process.exitCode = 0;
-  for (const path of [".tmp-pr-preview-123.json", ".tmp-pr-migration-123.json"])
-    rmSync(path, { force: true });
+  rmSync(".tmp-pr-preview-123.json", { force: true });
   rmSync(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -194,9 +194,8 @@ describe("PR Preview isolation policy", () => {
       },
       directory,
     );
-    expect(result.preview.previews.d1_databases).toEqual(
-      result.migration.d1_databases,
-    );
+    expect(result.preview.previews.d1_databases[0].database_id).toBe(uuid);
+    expect(result.migration).toContain(uuid);
     expect(result.preview).not.toHaveProperty("d1_databases");
     expect(JSON.stringify(result)).not.toMatch(/SECRET|production|E2E/);
     expect(
@@ -239,7 +238,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
       await run("discover-cleanup");
       expect(readFileSync(output, "utf8")).toBe("numbers=[123,124]\n");
       expect(request).not.toHaveBeenCalled();
-      expect(wrangler).not.toHaveBeenCalled();
+      expect(runCli).not.toHaveBeenCalled();
     },
   );
   it.each([
@@ -262,7 +261,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
       expect(process.exitCode).toBe(1);
       expect(pages).not.toHaveBeenCalled();
       expect(request).not.toHaveBeenCalled();
-      expect(wrangler).not.toHaveBeenCalled();
+      expect(runCli).not.toHaveBeenCalled();
     },
   );
   it("does not resolve a Preview deployment for a successful main push CI", async () => {
@@ -291,7 +290,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
       return response;
     });
     await run("cleanup");
-    expect(wrangler).not.toHaveBeenCalled();
+    expect(runCli).not.toHaveBeenCalled();
     expect(remoteDatabases).toEqual([db]);
     expect(readFileSync(output, "utf8")).toBe("");
   });
@@ -322,18 +321,20 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
   it("migrates before deploy and probes the URL returned by the Cloudflare API", async () => {
     await run("deploy");
     expect(commands.map((args) => args[0])).toEqual(["d1", "preview"]);
-    expect(generated!.migration.d1_databases).toEqual(
-      generated!.preview.previews.d1_databases,
-    );
+    expect(generated!.migration).toEqual([
+      "d1",
+      "migrations",
+      "apply",
+      generated!.preview.previews.d1_databases[0].database_id,
+      "--dir",
+      join(directory, "migrations"),
+    ]);
     expect(generated!.preview).toMatchObject({
       main: join(directory, "worker", "_worker.js"),
       assets: { directory: join(directory, "assets") },
       no_bundle: true,
       find_additional_modules: false,
     });
-    expect(generated!.migration.d1_databases[0].migrations_dir).toBe(
-      join(directory, "migrations"),
-    );
     expect(commands[1]).toContain("--ignore-base-config");
     expect(fetch).toHaveBeenCalledWith(`${publicUrl}/`, expect.any(Object));
     expect(fetch).toHaveBeenCalledWith(
@@ -367,11 +368,11 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     expect(generated!.preview.previews.d1_databases[0].database_id).toBe(uuid);
   });
   it("does not deploy when migration fails", async () => {
-    vi.mocked(wrangler).mockImplementation(() => {
+    vi.mocked(runCli).mockImplementation(() => {
       throw new Error("migration failed");
     });
     await run("deploy");
-    expect(wrangler).toHaveBeenCalledTimes(1);
+    expect(runCli).toHaveBeenCalledTimes(1);
     expect(process.exitCode).toBe(1);
     expect(readFileSync(output, "utf8")).toContain("failure=migration");
   });
@@ -411,7 +412,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     state.state = "closed";
     remoteDatabases = [db];
     previewExists = true;
-    vi.mocked(wrangler).mockImplementation(() => {
+    vi.mocked(runCli).mockImplementation(() => {
       throw new Error("delete failed");
     });
     await run("cleanup");
@@ -447,9 +448,9 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     expect(readFileSync(output, "utf8")).toBe("");
   });
   it("cleans up instead of deploying when close occurs after migration", async () => {
-    const original = vi.mocked(wrangler).getMockImplementation()!;
-    vi.mocked(wrangler).mockImplementation((args) => {
-      const result = original(args);
+    const original = vi.mocked(runCli).getMockImplementation()!;
+    vi.mocked(runCli).mockImplementation((tool, args) => {
+      const result = original(tool, args);
       if (args[0] === "d1") state.state = "closed";
       return result;
     });

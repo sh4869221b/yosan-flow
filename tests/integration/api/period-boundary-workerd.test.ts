@@ -1,13 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createTestServer } from "@cloudflare/test-server";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  getPlatformProxy,
-  unstable_splitSqlQuery,
-  type PlatformProxy,
-} from "wrangler";
 import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { updateD1LinkedPeriodBoundary } from "#lib/server/db/budget-period-boundary-d1.ts";
@@ -24,7 +17,6 @@ import {
 } from "#lib/server/db/schema.ts";
 import { createD1ApiServices } from "#lib/server/services/api-services/d1.ts";
 import legacyBatches from "../../migrations/legacy-worker-f2ee86b-batches.json";
-import { readMigrations } from "../../migrations/history";
 import {
   target,
   successor,
@@ -33,54 +25,39 @@ import {
   toD1Row,
 } from "./period-boundary-sql-fixture";
 
-// Uses the workerd bundled with the project's Wrangler, not the SQL-dispatch
-// fake or Node's unrelated SQLite build. No remote bindings or persisted state.
+// Run real workerd D1 without a project build, remote bindings or persisted state.
 describe("linked boundary in actual local D1", () => {
-  let directory: string;
-  let proxy: PlatformProxy<{ DB: D1Database }> | undefined;
+  const server = createTestServer({
+    workers: [
+      {
+        miniflareConfig: {
+          name: "boundary-sql-regression",
+          compatibilityDate: "2026-04-18",
+          env: { DB: { type: "d1", id: "boundary-sql-regression" } },
+          manifest: {
+            mainModule: "index.js",
+            modules: {
+              "index.js": { type: "esm", contents: "export default {};" },
+            },
+          },
+        },
+      },
+    ],
+  });
+  let db: D1Database;
   let database: ReturnType<typeof createDrizzleD1Database>;
   let repository: ReturnType<typeof createD1BudgetPeriodRepository>;
 
   beforeAll(async () => {
-    directory = mkdtempSync(join(tmpdir(), "yosan-boundary-d1-"));
-    const configPath = join(directory, "wrangler.json");
-    writeFileSync(
-      configPath,
-      JSON.stringify({
-        name: "boundary-sql-regression",
-        compatibility_date: "2026-04-18",
-        send_metrics: false,
-        d1_databases: [
-          {
-            binding: "DB",
-            database_name: "boundary-sql-regression",
-            database_id: "00000000-0000-0000-0000-000000000000",
-          },
-        ],
-      }),
-    );
-    proxy = await getPlatformProxy<{ DB: D1Database }>({
-      configPath,
-      envFiles: [],
-      persist: false,
-      remoteBindings: false,
-    });
-    for (const migration of readMigrations()) {
-      for (const statement of unstable_splitSqlQuery(migration.sql)) {
-        await proxy.env.DB.prepare(statement).run();
-      }
-    }
-    database = createDrizzleD1Database(proxy.env.DB);
-    repository = createD1BudgetPeriodRepository({ db: proxy.env.DB });
+    await server.listen();
+    const worker = server.getWorker();
+    await worker.applyD1Migrations("DB");
+    ({ DB: db } = await worker.getEnv<{ DB: D1Database }>());
+    database = createDrizzleD1Database(db);
+    repository = createD1BudgetPeriodRepository({ db });
   }, 30_000);
 
-  afterAll(async () => {
-    try {
-      await proxy?.dispose();
-    } finally {
-      if (directory) rmSync(directory, { recursive: true, force: true });
-    }
-  });
+  afterAll(() => server.close());
 
   beforeEach(async () => {
     // This binding was created above solely for this suite and is never persisted.
@@ -118,7 +95,6 @@ describe("linked boundary in actual local D1", () => {
   }
 
   it("rejects retired write batches during two retries on the live cutover schema", async () => {
-    const db = proxy!.env.DB;
     const services = createD1ApiServices(db);
     const epoch = await runApiEffect(services.getDayEntryEpoch());
     const command = {

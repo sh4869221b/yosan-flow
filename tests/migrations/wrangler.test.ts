@@ -12,12 +12,18 @@ import {
 } from "./preservation";
 
 const root = resolve(import.meta.dirname, "../..");
-const cli = join(
+const wrangler = join(
   dirname(createRequire(import.meta.url).resolve("wrangler/package.json")),
   "bin/wrangler.js",
 );
 
-it("uses Wrangler's actual pending-migration ledger for empty and legacy local D1", () => {
+const cf = join(
+  dirname(createRequire(import.meta.url).resolve("cf/package.json")),
+  "bin/cf",
+);
+const databaseId = "00000000-0000-4000-8000-000000000000";
+
+it("applies cf migrations to fresh D1 and existing Wrangler ledgers", () => {
   const directory = mkdtempSync(join(root, ".tmp-migration-d1-"));
   const staged = join(directory, "migrations");
   mkdirSync(staged);
@@ -31,7 +37,7 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
         {
           binding: "DB",
           database_name: "migration-safety",
-          database_id: "00000000-0000-0000-0000-000000000000",
+          database_id: databaseId,
           migrations_dir: staged,
           migrations_pattern: `${staged}/*.sql`,
         },
@@ -42,7 +48,12 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
   const copy = (items: typeof migrations) => {
     for (const { name, sql } of items) writeFileSync(join(staged, name), sql);
   };
-  const run = (state: string, args: string[], expectedStatus = 0) => {
+  const run = (
+    state: string,
+    args: string[],
+    expectedStatus = 0,
+    cli = wrangler,
+  ) => {
     const result = spawnSync(
       process.execPath,
       [
@@ -50,8 +61,7 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
         "d1",
         ...args,
         "--local",
-        "--config",
-        config,
+        ...(cli === cf ? ["--dir", staged] : ["--config", config]),
         "--persist-to",
         join(directory, state),
       ],
@@ -73,6 +83,9 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
     );
     return expectedStatus ? result.stdout + result.stderr : result.stdout;
   };
+  // Wrangler seeds the legacy ledger and independently reads the result.
+  const apply = (state: string, status = 0) =>
+    run(state, ["migrations", "apply", databaseId], status, cf);
   const query = (state: string, sql: string) =>
     JSON.parse(run(state, ["execute", "DB", "--json", "--command", sql])) as {
       results: Record<string, unknown>[];
@@ -128,7 +141,7 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
       expectedDiagnostic,
     );
     copy(migrations.slice(2));
-    const blocked = run("blocked", ["migrations", "apply", "DB"], 1);
+    const blocked = apply("blocked", 1);
     expect(blocked).toContain("LEGACY_HISTORY_ORDER_UNRESOLVED");
     expect(query("blocked", diagnosticSql())).toMatchObject(expectedDiagnostic);
     expect(
@@ -153,9 +166,9 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
         .filter(({ name }) => name < historyCutoverMigration)
         .map(({ name }) => name),
     );
-    run("legacy", ["migrations", "apply", "DB"]);
+    apply("legacy");
     expect(read("legacy")).toEqual(before);
-    run("empty", ["migrations", "apply", "DB"]);
+    apply("empty");
     expect(read("empty")).toEqual([[], [], []]);
     for (const state of ["empty", "legacy"]) {
       const records = query(
@@ -166,7 +179,7 @@ it("uses Wrangler's actual pending-migration ledger for empty and legacy local D
         migrations.map(({ name }) => name),
       );
       expect(query(state, "PRAGMA foreign_key_check")[0].results).toEqual([]);
-      run(state, ["migrations", "apply", "DB"]);
+      apply(state);
       expect(
         query(state, "SELECT name FROM d1_migrations ORDER BY id")[0].results,
       ).toEqual(records);

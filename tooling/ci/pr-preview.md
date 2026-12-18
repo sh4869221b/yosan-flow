@@ -35,15 +35,16 @@ preview、本番D1、Access、CI / E2Eの設定は変更しません。
 `CI`の`workflow_run.completed`から、pull_request起点・同一repo・最新HEAD・成功した
 `Quality checks`を確認します。PRのHEADは読み取り権限のビルドジョブでインストールし、
 Workerをバンドルします。配備ジョブは別のランナーでdefault branchの制御コードと
-lockfileに固定したWranglerを使います。ジョブ間で依存キャッシュを共有せず、
+lockfileに固定したcfとWranglerを使います。ジョブ間で依存キャッシュを共有せず、
 Workerバンドル・公開アセット・SQLだけを配備ジョブの一時ディレクトリに取り込みます。
 配備ジョブはバンドルを再ビルドせず、配備時にだけCloudflare credentialを渡します。
 PRのmigrationだけを`yosan-flow-pr-<番号>`に適用し、成功後に`pr-<番号>`を配備します。
 DBは既存なら再利用し、migration履歴を維持します。seedや既存データのコピーはしません。
-PR内でも一度適用したSQLは書き換えず、追加migrationで変更します。Wranglerは適用済みの
+PR内でも一度適用したSQLは書き換えず、追加migrationで変更します。cfはWranglerと共通の履歴に適用済みの
 ファイル名を記録するため、同名SQLの書換えを再適用しません。自動resetでデータを捨てる動作はありません。
 
-`previews.d1_databases.DB`とmigration専用設定は同一bindingから生成します。
+`previews.d1_databases.DB` と `cf d1 migrations apply` には同じ専用 DB の UUID を使います。
+配備は親の設定を継承しないよう `wrangler preview --ignore-base-config` を維持します。
 一時設定はrootの`.tmp-pr-*.json`だけです。共用・本番・placeholder UUIDと重複するDB、
 同じUUIDを持つ別DB、曖昧な名前は拒否します。productionや共用previewのrouteは継承しません。
 

@@ -1,6 +1,10 @@
 import { bindings, defineConfig } from "cf/config";
 
 const databases = {
+  e2e: {
+    name: "yosan-flow-e2e",
+    id: "00000000-0000-4000-8000-000000000000",
+  },
   local: {
     name: "yosan-flow-local",
     id: "00000000-0000-0000-0000-000000000000",
@@ -16,7 +20,9 @@ const databases = {
 };
 
 export default defineConfig(({ mode }) => {
-  const target = mode === "preview" || mode === "production" ? mode : "local";
+  const remote = mode === "preview" || mode === "production";
+  const target = remote || mode === "e2e" ? mode : "local";
+  const resetToken = mode === "e2e" && process.env.YOSAN_FLOW_E2E_RESET_TOKEN;
   return {
     worker: {
       name: target === "production" ? "yosan-flow" : databases[target].name,
@@ -26,9 +32,12 @@ export default defineConfig(({ mode }) => {
       previewUrls: false,
       env: {
         DB: bindings.d1(databases[target]),
+        ...(resetToken && {
+          YOSAN_FLOW_E2E_RESET_TOKEN: bindings.text(resetToken),
+        }),
         ASSETS: bindings.assets(),
       },
-      ...(target !== "local" && {
+      ...(remote && {
         domains: [
           target === "preview"
             ? "yosan-preview.sh4869221b.work"

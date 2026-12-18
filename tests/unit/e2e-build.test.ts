@@ -26,7 +26,7 @@ function fixture() {
   const pnpm = join(bin, "pnpm");
   writeFileSync(
     pnpm,
-    '#!/bin/sh\n[ "$1" = build ] || exit 9\n[ "$E2E_TEST_FAIL_BUILD" != 1 ] || exit 7\nmkdir -p .cloudflare/output/v1/workers/default/bundle .cloudflare/output/v1/workers/default/assets/_app .svelte-kit/output/server\nprintf worker > .cloudflare/output/v1/workers/default/bundle/index.js\nprintf asset > .cloudflare/output/v1/workers/default/assets/_app/version.json\nprintf config > .cloudflare/output/v1/workers/default/worker.config.json\nprintf root > .cloudflare/output/v1/config.json\nprintf server > .cloudflare/output/v1/workers/default/bundle/server.js\nprintf index > .svelte-kit/output/server/index.js\n',
+    '#!/bin/sh\n[ "$1" = build:e2e ] || exit 9\n[ "$E2E_TEST_FAIL_BUILD" != 1 ] || exit 7\nmkdir -p .cloudflare/output/v1/workers/default/bundle .cloudflare/output/v1/workers/default/assets/_app .svelte-kit/output/server\nprintf worker > .cloudflare/output/v1/workers/default/bundle/index.js\nprintf asset > .cloudflare/output/v1/workers/default/assets/_app/version.json\nprintf config > .cloudflare/output/v1/workers/default/worker.config.json\nprintf root > .cloudflare/output/v1/config.json\nprintf server > .cloudflare/output/v1/workers/default/bundle/server.js\nprintf index > .svelte-kit/output/server/index.js\n',
   );
   chmodSync(pnpm, 0o755);
   const git = (args: string[]) =>
@@ -237,16 +237,16 @@ describe("E2E setup workflow contract", () => {
       expect(config.fullyParallel).toBe(false);
       expect(config.webServer.reuseExistingServer).toBe(false);
       expect(config.webServer.command).toContain(
-        "wrangler d1 migrations apply DB --local --persist-to",
+        "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --mode e2e --local --persist-to",
       );
       expect(config.webServer.command).toContain(
-        "wrangler dev --local --persist-to",
+        "vite preview --mode e2e --host 127.0.0.1 --port 4173 --strictPort",
       );
       if (prebuilt) {
         expect(config.webServer.command).toContain(
           "scripts/e2e-build.ts verify",
         );
-        expect(config.webServer.command).not.toContain("pnpm build");
+        expect(config.webServer.command).not.toContain("pnpm build:e2e");
         expect(config.webServer.command).not.toContain(
           "scripts/e2e-timing.ts start",
         );
@@ -254,7 +254,7 @@ describe("E2E setup workflow contract", () => {
         expect(config.webServer.command).toContain(
           "scripts/e2e-timing.ts start",
         );
-        expect(config.webServer.command).toContain("pnpm build");
+        expect(config.webServer.command).toContain("pnpm build:e2e");
       }
     }
   });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTestHarness } from "wrangler";
+import { createTestServer } from "@cloudflare/test-server";
 import { configureDashboardDayEntryE2E } from "./dashboard-day-entry-helpers";
 import { getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
 import { seedPeriod } from "./helpers/db";
@@ -65,12 +65,12 @@ for (const unavailable of [true, false]) {
   }) => {
     // A separate local runtime supplies rows that the current public API cannot
     // create. The normal Playwright database is isolated from this fixture.
-    const harness = createTestHarness({
-      workers: [{ configPath: "wrangler.jsonc" }],
+    const harness = createTestServer({
+      workers: [{ projectDir: "." }],
     });
     try {
       const { url } = await harness.listen();
-      const app = harness.getWorker<{ DB: D1Database }>();
+      const app = harness.getWorker();
       await app.applyD1Migrations("DB");
       const healthy = "healthy-period";
       const legacy = "legacy-over-limit";
@@ -126,7 +126,7 @@ for (const unavailable of [true, false]) {
       ).toBeDisabled();
       expect(putSent).toHaveLength(0);
 
-      const { DB: db } = await app.getEnv();
+      const { DB: db } = await app.getEnv<{ DB: D1Database }>();
       if (unavailable)
         await db
           .prepare(

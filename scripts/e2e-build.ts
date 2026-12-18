@@ -114,7 +114,7 @@ function buildE2E() {
     rmSync(path, { recursive: true, force: true });
   const buildStartedAt = Date.now();
   writeFileSync(timingPath, JSON.stringify({ buildStartedAt }));
-  execFileSync("pnpm", ["build"], {
+  execFileSync("pnpm", ["build:e2e"], {
     stdio: "inherit",
     env: { ...process.env, ...e2eEnvironment() },
   });

@@ -36,5 +36,5 @@ Read the relevant sections of [README.md](README.md) and [CONTRIBUTING.md](CONTR
 ## Database and deployment
 
 - Keep application queries behind Drizzle repositories and the guarded day-entry writer. Keep the E2E reset token local to tests and preserve its checks.
-- Follow [migration policy](CONTRIBUTING.md#migration-policy). Generate from `src/lib/server/db/schema.ts` and apply only with Wrangler. Keep guidance outside the [immutable migration tree](tests/migrations/AGENTS.md). Never bootstrap schema at runtime or replay `0002` on existing data.
+- Follow [migration policy](CONTRIBUTING.md#migration-policy). Generate from `src/lib/server/db/schema.ts` and apply with the matching D1 migration script. Keep guidance outside the [immutable migration tree](tests/migrations/AGENTS.md). Never bootstrap schema at runtime or replay `0002` on existing data.
 - For authorized [deployments](CONTRIBUTING.md#cloudflare-deployments), verify Access and the target D1, follow the [cutover runbook](tooling/database/day-entry-cutover.md) when applicable, then migrate and deploy with matching environment scripts. Never use bare `wrangler deploy`. After binding changes [regenerate both Worker type files](CONTRIBUTING.md#setup).
