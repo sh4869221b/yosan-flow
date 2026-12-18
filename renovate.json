@@ -31,9 +31,14 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "Require Dependency Dashboard approval for 0.x dependencies because semver compatibility is weaker before 1.0.",
+      "description": "Require Dependency Dashboard approval for 0.x updates unless a later rule explicitly permits them.",
       "matchCurrentVersion": "/^0\\./",
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Create minor update PRs automatically, including 0.x minors; retain the usual CI and release-age requirements.",
+      "matchUpdateTypes": ["minor"],
+      "dependencyDashboardApproval": false
     },
     {
       "description": "Require Dependency Dashboard approval for major updates to core framework, runtime, deployment, database, and primary UI dependencies.",
