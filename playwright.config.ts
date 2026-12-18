@@ -1,8 +1,10 @@
 import { defineConfig } from "@playwright/test";
+import config from "./cloudflare.config.ts";
 import { e2eEnvironment } from "./scripts/e2e-build.ts";
 
 const host = "127.0.0.1";
 const port = 4173;
+const { worker } = config({ mode: "e2e", isPreview: false });
 const xdgConfigHome = `${process.cwd()}/.tmp-xdg-config`;
 const persistDir = `${process.cwd()}/.tmp-wrangler-state`;
 const e2eEnv = Object.entries(e2eEnvironment())
@@ -11,7 +13,7 @@ const e2eEnv = Object.entries(e2eEnvironment())
 const prebuilt = process.env.YOSAN_FLOW_E2E_PREBUILT === "1";
 const build = prebuilt
   ? `"${process.execPath}" scripts/e2e-build.ts verify`
-  : `"${process.execPath}" scripts/e2e-timing.ts start && ${e2eEnv} pnpm build`;
+  : `"${process.execPath}" scripts/e2e-timing.ts start && ${e2eEnv} pnpm build:e2e`;
 
 export default defineConfig({
   globalSetup: "./scripts/e2e-timing.ts",
@@ -31,14 +33,14 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    // Run the long-lived Wrangler server directly so Playwright can terminate it cleanly.
+    // Run the long-lived Vite server directly so Playwright can terminate it cleanly.
     command: [
       "bash -c '",
       `rm -rf "${persistDir}" "${xdgConfigHome}"${prebuilt ? "" : " .tmp-e2e-timing.json"}`,
       ` && mkdir -p "${persistDir}" "${xdgConfigHome}/.wrangler/logs"`,
       ` && ${build}`,
-      ` && ${e2eEnv} pnpm wrangler d1 migrations apply DB --local --persist-to "${persistDir}"`,
-      ` && exec env ${e2eEnv} ./node_modules/.bin/wrangler dev --local --persist-to "${persistDir}" --ip ${host} --port ${port} --var YOSAN_FLOW_E2E_RESET_TOKEN:local-e2e-reset-token`,
+      ` && ${e2eEnv} pnpm exec cf d1 migrations apply ${worker.env.DB.id} --mode e2e --local --persist-to "${persistDir}"`,
+      ` && exec env ${e2eEnv} ./node_modules/.bin/vite preview --mode e2e --host ${host} --port ${port} --strictPort`,
       "'",
     ].join(""),
     reuseExistingServer: false,

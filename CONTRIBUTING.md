@@ -22,18 +22,16 @@ Start the Vite development server:
 pnpm dev
 ```
 
-For Workers-like local execution, use Wrangler:
+Run the built Worker locally through the Cloudflare adapter:
 
 ```bash
-pnpm wrangler dev
+pnpm build
+pnpm exec vite preview --mode local-build
 ```
 
-When `wrangler.jsonc` bindings change, regenerate checked-in Worker types:
-
-```bash
-XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types
-XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types worker-runtime.d.ts --include-env false
-```
+`pnpm exec svelte-kit sync` generates Worker types in `.cloudflare/types/index.d.ts`.
+Before running an individual test that needs them, run
+`pnpm exec cf workers types --mode local-build`.
 
 ## Project Shape
 
@@ -72,7 +70,7 @@ production. Real adapter behavior is verified by the built Worker E2E suite.
 - Keep the main dashboard optimized for quickly understanding today's allowance, today's usage, today's remaining amount, and the current period state.
 - Use existing repository patterns before introducing new abstractions.
 - Update relevant user-facing documentation when behavior changes.
-- Do not commit `.dev.vars`, `.env`, `.wrangler`, `.tmp-*`, `test-results`, or other local state.
+- Do not commit `.dev.vars`, `.env`, `.cloudflare`, `.wrangler`, `.tmp-*`, `test-results`, or other local state.
 
 ## Styling migration
 
@@ -597,7 +595,7 @@ do not set this CI-only flag manually. Generated output is never shared across
 shards, and each shard owns its disposable local D1. Revert this migration as a
 reviewed change for rollback; do not relax the prebuild or reset guards.
 
-Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent hosted runners, with one Playwright worker and runner-local Wrangler/D1 state per shard. `fail-fast: false` lets the other shard finish after a failure, and `Quality checks` requires both CI shards to succeed. The **E2E timing summary** runs after both shards complete and publishes a separate section for each shard. Open the workflow run's summary or the `Summarize completed E2E job` log for timing, outcome counts and the five slowest individual tests in each shard.
+Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent hosted runners, with one Playwright worker and runner-local D1 state per shard. `fail-fast: false` lets the other shard finish after a failure, and `Quality checks` requires both CI shards to succeed. The **E2E timing summary** runs after both shards complete and publishes a separate section for each shard. Open the workflow run's summary or the `Summarize completed E2E job` log for timing, outcome counts and the five slowest individual tests in each shard.
 
 - **Job** is the completed E2E job's `completed_at - started_at`, excluding queue time and the dependent summary job. It includes the measurement upload.
 - **E2E step** is the existing `pnpm test:e2e` step interval. Every other completed step has its own interval; their sum need not equal job wall-clock.
@@ -737,7 +735,7 @@ Run E2E locally when a change affects browser workflows:
 pnpm test:e2e
 ```
 
-Playwright applies local D1 migrations before starting the local Wrangler server, then resets D1 data before each test through a guarded E2E-only endpoint.
+Playwright applies local D1 migrations with cf before starting Vite preview in `e2e` mode, then resets D1 data before each test through a guarded E2E-only endpoint.
 
 Check unit/integration coverage for server and API code:
 
@@ -748,7 +746,7 @@ pnpm test:coverage
 ### Migration policy
 
 `src/lib/server/db/schema.ts` is the canonical schema for future changes. Generate
-SQL and metadata with the repository-pinned Drizzle Kit; apply SQL with Wrangler.
+SQL and metadata with the repository-pinned Drizzle Kit; apply SQL through the environment-specific scripts.
 Application queries remain behind Drizzle/repositories, with no runtime migrator
 or request-time schema bootstrap. Never use Drizzle `push` or `migrate` against D1.
 
@@ -766,11 +764,10 @@ SQL inventory, atomic-writer exceptions, D1 limits and verification boundaries.
   adoption. Never regenerate this baseline or apply the discarded initial CREATEs.
 - Drizzle's `_journal.json` starts at index 0 for this baseline. It intentionally
   does not claim the two legacy files. Preserve journal/snapshot IDs and history.
-  Wrangler separately records every applied SQL filename in `d1_migrations`.
-- All D1 bindings explicitly use `migrations_dir: "migrations"` and the flat
-  `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts numerically after
-  `0001` and `0002`; metadata JSON is never applied by Wrangler. Never switch back
-  to index prefixes, move files, or use `wrangler d1 migrations create` alongside
+  D1 records every applied SQL filename in `d1_migrations`.
+- cf uses the flat `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts after
+  `0001` and `0002`; metadata JSON is never applied. Never switch back
+  to index prefixes, move files, or use `cf d1 migrations create` alongside
   Drizzle generation. Generate sequentially; verify filenames and journal order
   after parallel branch work or timestamp collisions before applying anything.
 
@@ -811,7 +808,7 @@ separate schema change. Do not treat snapshot equality as physical-schema equali
 
 ```bash
 pnpm db:check
-pnpm wrangler d1 migrations list DB --local
+pnpm run cf:migrate:local --list
 pnpm run cf:migrate:local
 pnpm test:unit
 pnpm test:integration
@@ -854,9 +851,9 @@ The checks deliberately cover different failure modes:
   review, never weakening assertions just to obtain a pass. Additive columns are
   accepted without dropping the original-column preservation checks.
 - **Runtime:** run default API/repository/atomic writer SQL through a real SQLite
-  D1 adapter, and separately run actual Wrangler local D1 migrations on fresh and
-  legacy-seeded state. Repeated apply must retain records/data. The adapter is not
-  the D1 runtime; Wrangler/E2E coverage remains necessary.
+  D1 adapter, and separately run cf local D1 migrations on fresh and
+  state seeded with the two legacy migrations. Repeated apply must retain migration records
+  and application data. E2E also exercises the built Worker with local D1.
 
 Negative controls prove missing SQL/snapshot generation, immutable-history edits,
 physical drift, row/value/rowid loss and invalid SQL fail. A generated additive
@@ -874,7 +871,7 @@ quality baseline to make the gate green.
 For an existing local DB, inspect its recorded filenames without changing them:
 
 ```bash
-pnpm wrangler d1 execute DB --local --command "SELECT name FROM d1_migrations ORDER BY id"
+pnpm exec cf d1 raw 00000000-0000-4000-8000-000000000001 --local --sql "SELECT name FROM d1_migrations ORDER BY id"
 ```
 
 If existing data is present but either legacy migration is pending or its record
@@ -896,8 +893,6 @@ XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" YOSAN_FLOW_FORCE_IN_MEMORY_DEV=1 pnpm dev
 
 ## Cloudflare Deployments
 
-Do not deploy with bare `wrangler deploy`. The top-level D1 database id in `wrangler.jsonc` is a local placeholder.
-
 Use environment-specific scripts:
 
 ```bash
@@ -905,9 +900,20 @@ pnpm run deploy:preview
 pnpm run deploy:production
 ```
 
-Each script builds with the corresponding `CLOUDFLARE_ENV` before deploying. The Cloudflare adapter generates a Wrangler config for that build target; do not reuse a root/local build or pass the checked-in config directly to deploy.
+Adapter v10 reads `cloudflare.config.ts` and writes the Worker and assets to
+`.cloudflare/output/v1/workers/default`. The scripts use matching Vite and cf
+modes and disable resource provisioning. Append `--dry-run` to inspect the build
+before deployment. Only the production SSR build generates source maps.
+Use `pnpm build` for local testing because Vite defaults to production mode.
 
-Before preview or production deploys, confirm the matching `env.preview` or `env.production` D1 `database_id` is not `00000000-0000-0000-0000-000000000000`.
+D1 migration scripts use the same environment-specific database IDs as the
+Worker build. The migration `--dry-run` checks arguments only. Verify Access and
+compare the selected database ID with the deployed environment before applying
+migrations or deploying.
+
+For rollback, use the previous known-good revision with its frozen lockfile and
+matching deployment script. Check compatibility with the current database schema
+before deploying. Do not replay migrations during rollback.
 
 ## Commit Messages
 

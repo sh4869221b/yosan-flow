@@ -7,10 +7,13 @@ export async function request(
   method = "GET",
   body?: unknown,
   missingCodes: number[] = [],
+  uploadToken?: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<any> {
   const cloudflare = path.startsWith("/accounts/");
-  const token = process.env[cloudflare ? "CLOUDFLARE_API_TOKEN" : "GH_TOKEN"];
+  const token =
+    uploadToken ??
+    process.env[cloudflare ? "CLOUDFLARE_API_TOKEN" : "GH_TOKEN"];
   assert(token, "Missing API credential");
   const response = await fetch(
     `${cloudflare ? "https://api.cloudflare.com/client/v4" : "https://api.github.com"}${path}`,
@@ -18,10 +21,12 @@ export async function request(
       method,
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
+        ...(body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body instanceof FormData ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(60_000),
     },
   );
@@ -59,18 +64,18 @@ export async function pages(path: string, key?: string): Promise<any[]> {
   }
 }
 
-export function wrangler(args: string[]) {
+export function runCli(args: string[]) {
   try {
-    return execFileSync("pnpm", ["exec", "wrangler", ...args], {
+    return execFileSync("pnpm", ["exec", "cf", ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+      env: { ...process.env, CI: "true" },
     });
   } catch {
     // Never publish raw CLI output: it may contain user data, SQL or secrets.
     throw new Error(
-      `Wrangler ${args.slice(0, 3).join(" ")} failed; inspect Cloudflare resource status before retrying`,
+      `cf ${args.slice(0, 3).join(" ")} failed; inspect Cloudflare resource status before retrying`,
     );
   }
 }

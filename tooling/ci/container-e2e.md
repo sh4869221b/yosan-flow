@@ -2,7 +2,7 @@
 
 通常開発と非 E2E CI は既存 Node/pnpm のままです。ローカル、CI、手動 E2E
 だけ、公式 Playwright Ubuntu image を使い、依存導入・smoke・build・verify・
-Wrangler・使い捨て D1・Playwright を同じ container/path で実行します。
+cf・Vite preview・使い捨て D1・Playwright を同じ container/path で実行します。
 
 ## 実行
 

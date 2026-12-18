@@ -1,34 +1,26 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
-import { createTestHarness } from "wrangler";
+import { createTestServer } from "@cloudflare/test-server";
 
-const appConfig = ".svelte-kit/cloudflare/worker/wrangler.json";
+const appConfig = ".cloudflare/output/v1/workers/default/worker.config.json";
 const origin = "https://example.test";
 const max = Number.MAX_SAFE_INTEGER;
-let harness, app, consumer, db, epoch, fixtureDir;
+let harness, app, consumer, db, epoch;
 
 before(async () => {
   const config = JSON.parse(await readFile(appConfig, "utf8"));
-  assert.equal(config.name, "yosan-flow", "Build the local Worker first");
-  assert.deepEqual(
-    config.d1_databases.map(({ binding, database_id }) => [
-      binding,
-      database_id,
-    ]),
-    [["DB", "00000000-0000-0000-0000-000000000000"]],
-  );
-  assert.ok(config.d1_databases.every(({ remote }) => !remote));
-  fixtureDir = await mkdtemp(".tmp-dot-worker-");
-  const entry = join(fixtureDir, "dispatch.mjs");
+  assert.equal(config.name, "yosan-flow-local", "Build the local Worker first");
+  assert.deepEqual(config.env.DB, {
+    type: "d1",
+    name: "yosan-flow-local",
+    id: "00000000-0000-4000-8000-000000000001",
+  });
   // Supply synthetic queue events inside workerd so the consumer uses the real
   // YOSAN service binding. The production consumer still exports queue only.
-  await writeFile(
-    entry,
-    `
-    import consumer from "../tooling/dot-expense/worker.mjs";
+  const dispatch = `
+    import consumer from "./tooling/dot-expense/worker.mjs";
     export default {
       async fetch(request, env) {
         const result = [];
@@ -40,18 +32,26 @@ before(async () => {
         return Response.json(result);
       },
     };
-  `,
-  );
-  harness = createTestHarness({
+  `;
+  const modules = { "dispatch.mjs": { type: "esm", contents: dispatch } };
+  for (const file of [
+    "tooling/dot-expense/worker.mjs",
+    "src/lib/period-id.js",
+  ]) {
+    modules[file] = { type: "esm", contents: await readFile(file, "utf8") };
+  }
+  harness = createTestServer({
     workers: [
-      { configPath: appConfig },
+      { projectDir: "." },
       {
-        config: {
+        miniflareConfig: {
           name: "dot-expense-test",
-          main: entry,
-          compatibility_date: config.compatibility_date,
-          vars: { YOSAN_ORIGIN: origin },
-          services: [{ binding: "YOSAN", service: config.name }],
+          compatibilityDate: config.compatibilityDate,
+          manifest: { mainModule: "dispatch.mjs", modules },
+          env: {
+            YOSAN_ORIGIN: { type: "text", value: origin },
+            YOSAN: { type: "worker", worker: config.name },
+          },
         },
       },
     ],
@@ -67,13 +67,7 @@ before(async () => {
   assert.match(epoch, /^[a-f0-9]{32}$/);
 });
 
-after(async () => {
-  try {
-    await harness?.close();
-  } finally {
-    if (fixtureDir) await rm(fixtureDir, { recursive: true, force: true });
-  }
-});
+after(() => harness?.close());
 
 function request(worker, path, method, body, key) {
   return worker.fetch(origin + path, {

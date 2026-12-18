@@ -59,13 +59,13 @@ Dialog / AlertDialog と期間範囲カレンダーもこの境界に含みま�
 ```bash
 pnpm install
 cp .dev.vars.example .dev.vars
-pnpm wrangler d1 migrations apply DB --local
+pnpm run cf:migrate:local
 pnpm dev
 ```
 
 補足:
 
-- `pnpm dev` (`vite dev`) は Cloudflare adapter のローカル proxy を通じて `.dev.vars` と D1 binding を利用します。実際の Worker 出力は `pnpm build` 後の `pnpm wrangler dev` で確認します。
+- `pnpm dev` (`vite dev`) は Cloudflare adapter のローカル proxy を通じて `.dev.vars` と D1 binding を利用します。実際の Worker 出力は `pnpm build` 後の `pnpm exec vite preview --mode local-build` で確認します。
 - API / page は `cloudflare:workers` の `env.DB` を使用します。DB がない場合はエラーにし、自動で in-memory へ切り替えません。
 - D1 を使わない UI 開発だけは `YOSAN_FLOW_FORCE_IN_MEMORY_DEV=1 pnpm dev` で明示的に in-memory を選べます。Vite の開発時だけ有効で、ビルド済み Worker ではこの flag を無視します。
 
@@ -182,7 +182,7 @@ Renovate is configured in `renovate.json`.
 - Stable patch/minor updates create PRs immediately, and PR CI is the validation gate.
 - Major updates and current `0.x` dependencies require manual approval from the Dependency Dashboard before Renovate creates the update branch or PR.
 - Core dependencies still require Dependency Dashboard approval for major updates, but their patch/minor updates create PRs automatically after the 3-day release age gate.
-- Core dependencies are the SvelteKit/Svelte/Vite stack, Cloudflare/Wrangler deployment path, Drizzle/Effect server boundary, TypeScript/check/test tooling, and primary Bits UI/date UI dependencies.
+- Core dependencies are the SvelteKit/Svelte/Vite stack, Cloudflare deployment path, Drizzle/Effect server boundary, TypeScript/check/test tooling, and primary Bits UI/date UI dependencies.
 
 E2E を確認する場合（秘密 env file を含まない checkout を使用）:
 
@@ -203,10 +203,9 @@ pnpm test:coverage
 
 重要:
 
-- `wrangler.jsonc` の top-level `d1_databases[0].database_id` はローカル開発用プレースホルダです。そのまま `wrangler deploy` を実行すると、Cloudflare 上では存在しない UUID を参照して失敗します。
-- preview / production にデプロイするときは、必ず `--env` を指定してください。`wrangler deploy` を引数なしで実行すると root 環境を対象にし、preview / production の D1 binding は使われません。
-- 配備用スクリプトは対象環境の `CLOUDFLARE_ENV` でビルドしてから、アダプターが生成した Wrangler 設定を使って配備します。ローカル向けのビルド出力は再利用しません。
-- Cloudflare Workers Builds の Deploy command は `npx wrangler deploy` ではなく、`pnpm run deploy:preview` または `pnpm run deploy:production` を使ってください。
+- 開発と配備には `cloudflare.config.ts` を使います。`pnpm dev` と `pnpm build` はローカル用の Worker / D1（`yosan-flow-local`）を選びます。ローカル D1 は専用の UUID と `.cloudflare/state` を使います。
+- 配備には `pnpm run deploy:preview` または `pnpm run deploy:production` を使います。Workers Builds でも同じコマンドを指定してください。各スクリプトは対象の mode でビルドしてから `cf deploy --prebuilt` を実行します。末尾に `--dry-run` を付けるとアップロードせずに確認できます。
+- D1 の SQL 適用には `scripts/cloudflare-databases.ts` の環境別 DB ID を cf に渡します。配備とは別に対象環境の `cf:migrate:*` を実行してください。切り戻しは [Cloudflare Deployments](CONTRIBUTING.md#cloudflare-deployments) を参照してください。
 
 ### local
 
@@ -214,17 +213,19 @@ pnpm test:coverage
 2. `cp .dev.vars.example .dev.vars`
 3. `pnpm run cf:migrate:local`
 4. UI 開発は `pnpm dev`
-5. Workers 実行系の確認は `pnpm wrangler dev`
+5. Workers 実行系の確認は `pnpm exec vite preview --mode local-build`
 6. 必要に応じて `pnpm format:check && pnpm lint && pnpm check && pnpm test:unit && pnpm test:integration && pnpm build && pnpm test:e2e`
+
+旧開発環境の `.wrangler/state` はそのまま残り、新しいローカル D1 へ自動では引き継がれません。旧 DB のデータが必要な場合は、旧リビジョンでバックアップを取得し、新しい DB に移行してください。
 
 ### preview
 
-preview は専用 D1 `yosan-flow-preview` と `yosan-preview.sh4869221b.work` を使用します。UUID と custom domain は `wrangler.jsonc` の `env.preview` に設定されています。
+preview は専用 D1 `yosan-flow-preview` と `yosan-preview.sh4869221b.work` を使用します。配備と SQL 適用には `cloudflare.config.ts` の同じ DB ID を使います。
 
 1. 配備前に preview ホストの専用 Cloudflare Access アプリが production と同じ限定された許可対象を持つことを確認する
 2. `verify_history_and_fence_writers` が未適用なら、移行コマンドを実行する前に切り替え手順の適用前確認を完了する。[支出履歴の切り替え手順](tooling/database/day-entry-cutover.md)
 3. `pnpm run cf:migrate:preview`
-4. `pnpm build`
+4. `pnpm run deploy:preview --dry-run`
 5. `pnpm run deploy:preview`
 6. preview ホストで未認証アクセスが Access に転送または拒否され、認証後にアプリへ到達できることを確認する
 
@@ -235,7 +236,7 @@ Issue #544 のPR専用Worker Preview / D1自動化は[運用手順](tooling/ci/p
 
 ### production
 
-1. production 用 D1 を作成して `wrangler.jsonc` の `env.production.d1_databases[0].database_id` を実 UUID に置き換える
+1. 既存の `yosan-flow-prod` の UUID が `scripts/cloudflare-databases.ts` の production 用 UUID と一致し、`yosan.sh4869221b.work` が Access で保護されていることを確認する
 2. `verify_history_and_fence_writers` が未適用なら、移行コマンドを実行する前に切り替え手順の適用前確認を完了する。[支出履歴の切り替え手順](tooling/database/day-entry-cutover.md)
 3. `pnpm run cf:migrate:production`
 4. `pnpm format:check && pnpm lint && pnpm check && pnpm test:unit && pnpm test:integration && pnpm build && pnpm test:e2e`
@@ -247,11 +248,11 @@ Issue #544 のPR専用Worker Preview / D1自動化は[運用手順](tooling/ci/p
 - 本アプリは Access 通過後のトラフィックのみ到達する前提です。
 - preview / production それぞれの公開ホスト名を Access policy に登録してください。
 - 未保護の公開 URL を残さないように、DNS/route 設定後に Access 適用漏れを確認してください。
-- `wrangler.jsonc` では `workers_dev` / `preview_urls` を明示的に `false` にして、未保護の `*.workers.dev` / preview URL が出ない前提にしています。
+- `cloudflare.config.ts` では `workersDev` / `previewUrls` を明示的に `false` にして、未保護の `*.workers.dev` / preview URL が出ない前提にしています。
 
 ## 観察可能性
 
-- preview / production は `wrangler.jsonc` で Workers Observability、invocation logs、logs / traces の永続化を有効にしています。Observability / logs / traces の `head_sampling_rate` はすべて `1` で、既存の production の全件サンプリング方針を preview にも適用しています。
+- preview / production は `cloudflare.config.ts` で Workers Observability、invocation logs、logs / traces の永続化を有効にしています。Observability / logs / traces の `headSamplingRate` はすべて `1` で、既存の production の全件サンプリング方針を preview にも適用しています。
 - invocation logs / persistent logs / traces は Cloudflare dashboard の Workers Observability から確認します。
 - production deploy では source maps も upload します。
 
@@ -344,17 +345,17 @@ production 反映は preview 受け入れ後に既存の環境別配備手順で
 
 ### 両環境のリアルタイム tail
 
-checkout の Wrangler でオプションを確認し、各環境へ一つずつ接続します。
+Workers Logs を有効にした対象の Worker 名を指定します。出力は改行区切りの JSON です。
 
 ```bash
-pnpm exec wrangler tail --help
-pnpm exec wrangler tail --env preview --format pretty
-pnpm exec wrangler tail --env production --format pretty
+pnpm exec cf observability tail --help
+pnpm exec cf observability tail --worker yosan-flow-preview
+pnpm exec cf observability tail --worker yosan-flow
 ```
 
 接続時の Worker 名がそれぞれ `yosan-flow-preview` / `yosan-flow` であることを確認します。接続中に認証済み通常 GET を一度行い、対象、接続成立、イベント受信を別々に記録し、各最大 60 秒で Ctrl-C 終了します。Access への転送をアプリ到達と扱わず、GET に mutation 終端ログを期待しません。
 
-同じコマンドに `--status error` を付けると runtime の invocation status で絞れます。`--status` の値は `ok` / `error` / `canceled` で、HTTP 5xx や全業務失敗のフィルターではありません。`--search operation.completed` は終端ログ文字列、`--version-id <実際の version ID>` は特定配備版に絞る用途です。構造化フィールド別の集計には Query Builder を使います。[Wrangler tail オプション](https://developers.cloudflare.com/workers/wrangler/commands/workers/#tail)
+cf の絞り込みには `--filters` を使います。過去の構造化ログの検索・集計には Query Builder を使います。[cf observability tail](https://developers.cloudflare.com/api/tooling/observability/tail/)
 
 tail は過去の永続ログを検索する機能ではありません。高負荷では一部イベントが sampling で欠落するため、受信なしを正常性や未実行の証明に使いません。[Real-time logs](https://developers.cloudflare.com/workers/observability/logs/real-time-logs/)
 
@@ -428,32 +429,32 @@ production Metrics の「リクエスト期間」には P50 / P90 / P99 / P999 �
 
 ## D1 migration 運用メモ
 
-今後の schema の正本は `src/lib/server/db/schema.ts` です。Drizzle Kit で SQL と snapshot / journal を `migrations/` へ生成し、D1 への適用は引き続き Wrangler だけで行います。request path に runtime migrator / DDL は追加しません。
+今後の schema の正本は `src/lib/server/db/schema.ts` です。Drizzle Kit で SQL と snapshot / journal を `migrations/` へ生成し、D1 への適用には環境別のスクリプトを使います。request path に runtime migrator / DDL は追加しません。
 
 ```bash
 # schema.ts を変更した後、内容がわかる名前で生成する
 pnpm db:generate --name describe_schema_change
 pnpm db:check
 # SQL・snapshot・journal をレビューしてからローカルだけへ適用する
-pnpm wrangler d1 migrations list DB --local
+pnpm run cf:migrate:local --list
 pnpm run cf:migrate:local
 ```
 
 - 生成された SQL と `migrations/meta/` を schema の変更と同じ PR に含めます。データ移行などの手書き SQL が必要なら `pnpm db:generate:custom --name describe_data_change` を使い、生成された空の SQL を編集します。
 - `0001_initial.sql` / `0002_reset_to_budget_periods.sql` は既存履歴として変更・移動・再生成しません。`0002` は table を削除するため、既存 DB で再実行してはいけません。
 - 最初の Drizzle migration は `20261002021516_legacy_baseline.sql` です。既存 schema の snapshot を記録しますが、SQL は `SELECT 1` だけで業務 table / data を変更しません。空 DB は legacy 2本 → baseline、両 legacy 適用済み DB は baseline だけを適用します。
-- 生成名の timestamp prefix と全環境共通の flat `migrations/*.sql` により、Wrangler は legacy → baseline → 後続 migration の順で認識します。Drizzle journal は baseline から始まり、Wrangler の適用履歴 `d1_migrations` とは別物です。
+- 生成名の timestamp prefix と全環境共通の flat `migrations/*.sql` により、cf は legacy → baseline → 後続 migration の順で認識します。Drizzle journal は baseline から始まり、D1 の適用履歴 `d1_migrations` とは別物です。
 - 既存 DB は適用前に legacy 2本の記録を確認してください。業務 data があるのに `0001` / `0002` が未適用と表示される場合は中止し、履歴を調査します。履歴を削除・偽装したり `cf:reset:local` を upgrade 手順に使ったりしません。
-- `pnpm db:verify` は `db:check` に加え、生成漏れ、履歴の改変、空 DB / legacy 適用済み DB の upgrade、schema / PK / FK / CHECK / 値 / rowid の保持と実 SQL 経由の API を検証します。専用 **Migration safety** CI job が必須の `Quality checks` に含まれます。Node SQLite と Wrangler local D1 の使い捨て DB だけを使い、普段のローカル DB や remote DB は変更しません。
+- `pnpm db:verify` は `db:check` に加え、生成漏れ、履歴の改変、空 DB / legacy 適用済み DB の upgrade、schema / PK / FK / CHECK / 値 / rowid の保持と実 SQL 経由の API を検証します。専用 **Migration safety** CI job が必須の `Quality checks` に含まれます。Node SQLite と cf の local D1 の使い捨て DB だけを使い、普段のローカル DB や remote DB は変更しません。
 - `db:check` 単独は Drizzle metadata の検査です。`db:verify` は ID・timestamp の生の git diff に頼らず snapshot の schema 内容と適用後の物理 schema を別々に比較します。既知の legacy nullable TEXT PK と無名 CHECK の違いだけを明示的に扱います。fixture は人工データであり、全ての実データに対する移行安全性を保証するものではありません。生成 SQL のレビューは引き続き必要です。
 - schema / custom SQL のレビュー観点、baseline の制約、具体的な適用前確認は [migration policy](CONTRIBUTING.md#migration-policy) を参照してください。
 - preview / production の適用は別途承認した作業として既存の `cf:migrate:preview` / `cf:migrate:production` を使います。この基盤の導入自体で remote DB へ適用しません。`drizzle-kit push` / `migrate` から D1 へ直接適用しないでください。
 
 ## Cloudflare 設定
 
-- D1 binding 名は全環境で `DB`（`wrangler.jsonc`）です。
-- `wrangler.jsonc` の binding を変更したら、`XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types` と `XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types worker-runtime.d.ts --include-env false` を再実行してください。
-- deploy 前に `env.preview` / `env.production` の `database_id` がプレースホルダ (`00000000-0000-0000-0000-000000000000`) のままでないことを確認してください。
+- D1 binding 名は全環境で `DB`（`cloudflare.config.ts`）です。
+- Worker の型は `pnpm exec svelte-kit sync` で `.cloudflare/types/index.d.ts` に自動生成されます。
+- 配備前に `scripts/cloudflare-databases.ts` の対象環境の UUID を実 DB と照合してください。
 - Cloudflare Workers Builds の Build Variable `PNPM_VERSION` は `package.json` の `packageManager` のバージョン部分（`pnpm@` を除いた値）に合わせてください。Renovate が `packageManager` を更新した際は、この Build Variable も更新してください。
 - Cloudflare dashboard の Deploy command 例:
   - preview: `pnpm run deploy:preview`

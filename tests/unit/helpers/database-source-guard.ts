@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { parse } from "svelte/compiler";
 import ts from "typescript";
@@ -167,10 +168,15 @@ export function auditDatabaseSource(
   const exists = host.fileExists.bind(host);
   host.readFile = (path) => virtual.get(resolve(path))?.source ?? read(path);
   host.fileExists = (path) => virtual.has(resolve(path)) || exists(path);
+  const workerTypes = resolve(".cloudflare/types/index.d.ts");
   const program = ts.createProgram(
-    [...virtual.keys(), resolve("worker-runtime.d.ts")],
+    [...virtual.keys(), workerTypes],
     options,
     host,
+  );
+  assert(
+    program.getSourceFile(workerTypes),
+    "Generate Worker types with pnpm exec cf workers types --mode local-build",
   );
   const checker = program.getTypeChecker();
   const violations: string[] = [];

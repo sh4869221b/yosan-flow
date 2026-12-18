@@ -308,11 +308,9 @@ threshold or analyzer change is introduced.
   test-only dependencies remain in the graph; `production` is false. No tests-wide
   ignore or complexity exemption is added. Built-in duplication discovery is retained
   (its tokenized corpus differs from health/dead-code); no custom test exclusion exists.
-- `.svelte-kit`, `.wrangler`, `.tmp-*`, Playwright reports/results and the two exact
-  Wrangler-generated declaration files are excluded. Default tool exclusions also
-  cover dependencies, build output and coverage. The authored `src/app.d.ts` and D1
-  type/schema files remain analyzed. Wrangler's generated `_worker` reference is not
-  an unresolved-import defect in authored code; do not ignore all unresolved imports.
+- `.svelte-kit`, `.cloudflare`, `.wrangler`, `.tmp-*` and Playwright reports/results
+  are excluded. This covers generated Worker types in `.cloudflare/types`.
+  The authored `src/app.d.ts` and D1 type/schema files remain analyzed.
 - `src/lib/server/db/schema.ts` is the canonical schema and stays in the graph
   alongside `drizzle.config.ts`. Legacy and generated `migrations/*.sql` are outside
   Fallow's JS/TS analysis; a zero finding count says nothing about SQL validity or

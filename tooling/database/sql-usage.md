@@ -92,7 +92,7 @@ these files with ORM calls:
   history. `0002` drops tables/data and must not be replayed on an existing database.
   `20261002021516_legacy_baseline.sql` is the read-only `SELECT 1` adoption baseline.
   Preserve the snapshot and append-only journal history. Generate future SQL and
-  metadata with Drizzle Kit, then apply only with Wrangler.
+  metadata with Drizzle Kit, then apply using the environment-specific D1 migration script.
 - `tests/migrations/database.ts`, `history.ts`, `schema.ts` and `preservation.ts`
   own disposable migration application, history checks, schema inspection and
   row/value/rowid preservation. Introspection PRAGMAs, transaction statements,
@@ -105,8 +105,8 @@ these files with ORM calls:
   and negative controls. Their destructive statements target fresh disposable
   databases, never normal local state or remote D1.
 - `tests/migrations/sqlite-d1.ts` executes application SQL on real SQLite with
-  bound parameters and rollback around batches. `wrangler.test.ts` separately
-  checks Wrangler's migration ledger and data preservation on isolated local D1.
+  bound parameters and rollback around batches. `cf.test.ts` separately
+  checks the D1 migration ledger and data preservation on isolated local D1.
 - `tests/integration/day-entry-write-sqlite.test.ts`,
   `day-entry-drizzle-batch.test.ts` and `api/period-boundary-generated-sql.test.ts`
   exercise generated SQL. The small fixture DDL is not the canonical schema;
@@ -125,7 +125,7 @@ these files with ORM calls:
 - `tests/unit/non-migration-drizzle-guard.test.ts`, its helper and negative-control
   tests inspect source ownership, not a database. Other SQL-looking strings in
   observability tests are artificial error/privacy probes.
-- `drizzle.config.ts`, `package.json`, `wrangler.jsonc`, `playwright.config.ts` and
+- `drizzle.config.ts`, `package.json`, `cloudflare.config.ts`, `playwright.config.ts` and
   CI workflows configure generation/local migration/verification. `scripts/**`
   contains no application SQL; E2E helpers seed through public APIs. Worker type
   files are generated declarations, not executable SQL. SQL mentions in other

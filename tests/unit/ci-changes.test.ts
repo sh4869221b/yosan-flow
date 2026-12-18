@@ -64,7 +64,7 @@ describe("documentation allowlist and NUL parser", () => {
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     ".node-version",
-    "wrangler.jsonc",
+    "cloudflare.config.ts",
     "playwright.config.ts",
     "vite.config.ts",
     "scripts/ci-changes.ts",

@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { appendFileSync, readFileSync } from "node:fs";
+import { databases as configuredDatabases } from "./cloudflare-databases.ts";
+import { isAbsolute, join } from "node:path";
 import {
   cleanupNumbers,
-  configs,
   names,
   previewUrl,
   selectDatabase,
   workerName,
 } from "./pr-preview-policy.ts";
-import { pages, request, wrangler } from "./pr-preview-api.ts";
+import { pages, request, runCli } from "./pr-preview-api.ts";
 import type { Database } from "./pr-preview-policy.ts";
 
 const repo = process.env.GITHUB_REPOSITORY;
@@ -17,16 +17,7 @@ assert(repo === "sh4869221b/yosan-flow", "Unexpected repository");
 const repository = `/repos/${repo}`;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
 const mode = process.argv[2];
-const parent = JSON.parse(
-  readFileSync(new URL("../wrangler.pr-preview.json", import.meta.url), "utf8"),
-);
-const protectedIds = [
-  ...readFileSync(
-    new URL("../wrangler.jsonc", import.meta.url),
-    "utf8",
-  ).matchAll(/"database_id":\s*"([^"]+)"/g),
-].map((m) => m[1]);
-assert(protectedIds.length >= 3, "Missing protected database IDs");
+const protectedIds = Object.values(configuredDatabases).map(({ id }) => id);
 const marker = "<!-- yosan-flow-pr-preview -->";
 const failureLabels = {
   prepare: "設定・PR状態の確認",
@@ -162,8 +153,7 @@ function resources(number: number) {
     databases,
     find,
     previewPath: `${accountPath}/workers/workers/${workerName}/previews/${preview}`,
-    configPath: `.tmp-pr-preview-${number}.json`,
-    migrationPath: `.tmp-pr-migration-${number}.json`,
+    previewsPath: `${accountPath}/workers/workers/${workerName}/previews`,
   };
 }
 type Resources = ReturnType<typeof resources>;
@@ -171,7 +161,6 @@ async function cleanup(target: Resources) {
   stage = "cleanup";
   if (!isClosedHere(await pr(target.number))) return;
   const db = await target.find();
-  writeFileSync(target.configPath, JSON.stringify(parent));
   const existing = await request(
     target.previewPath,
     "GET",
@@ -186,14 +175,13 @@ async function cleanup(target: Resources) {
       "Unexpected Preview identity",
     );
     if (!isClosedHere(await pr(target.number))) return;
-    wrangler([
-      "preview",
+    runCli([
+      "previews",
       "delete",
-      "--name",
       target.preview,
-      "--skip-confirmation",
-      "--config",
-      target.configPath,
+      "--worker",
+      workerName,
+      "--force",
     ]);
   }
   if (db) {
@@ -250,10 +238,12 @@ async function validateLatest(target: Resources, db: Database) {
   if (!latest) return;
   for (const [name, binding] of Object.entries(latest.env ?? {}) as [
     string,
-    { type: string; id?: string },
+    { type: string; id?: string; database_id?: string },
   ][]) {
     assert(
-      (name === "DB" && binding.type === "d1" && binding.id === db.uuid) ||
+      (name === "DB" &&
+        binding.type === "d1" &&
+        (binding.database_id ?? binding.id) === db.uuid) ||
         (name === "ASSETS" && binding.type === "assets"),
       "Unexpected existing Preview binding/secret",
     );
@@ -299,6 +289,35 @@ async function deployedPreviewUrl(target: Resources) {
   return previewUrl(target.number, deployed.urls[0]);
 }
 
+async function preparePreview(target: Resources): Promise<string> {
+  const existing = await request(target.previewPath, "GET", undefined, [10025]);
+  const observability = {
+    enabled: true,
+    head_sampling_rate: 1,
+    logs: {
+      enabled: true,
+      head_sampling_rate: 1,
+      invocation_logs: true,
+      persist: true,
+    },
+    traces: { enabled: true, head_sampling_rate: 1, persist: true },
+  };
+  const preview =
+    existing ??
+    (await request(`${target.previewsPath}?ignore_base_config=true`, "POST", {
+      name: target.preview,
+      observability,
+    }));
+  assert(
+    preview.name === target.preview &&
+      typeof preview.id === "string" &&
+      preview.id,
+    "Unexpected Preview identity",
+  );
+  if (existing) await request(target.previewPath, "PATCH", { observability });
+  return preview.id;
+}
+
 async function operate(number: number) {
   const target = resources(number);
   if (mode === "cleanup") {
@@ -313,32 +332,35 @@ async function operate(number: number) {
   );
   stage = "database";
   const db = await ensureDatabase(target);
-  const generated = configs(number, db, parent, inputDir);
-  writeFileSync(target.configPath, JSON.stringify(generated.preview));
-  writeFileSync(target.migrationPath, JSON.stringify(generated.migration));
   stage = "isolation";
   await validateLatest(target, db);
   if (!(await current(target))) return;
   stage = "migration";
-  wrangler([
+  runCli([
     "d1",
     "migrations",
     "apply",
-    "DB",
-    "--remote",
-    "--config",
-    target.migrationPath,
+    db.uuid,
+    "--dir",
+    join(inputDir, "migrations"),
   ]);
   if (!(await current(target))) return;
+  await publish(target, inputDir, db);
+}
+
+async function publish(target: Resources, inputDir: string, db: Database) {
   stage = "deploy";
-  wrangler([
-    "preview",
-    "--name",
-    target.preview,
-    "--config",
-    target.configPath,
-    "--ignore-base-config",
-  ]);
+  // Resolve and inventory jobs run without node_modules.
+  const { deploymentForm } = await import("./pr-preview-upload.ts");
+  const form = await deploymentForm(target.accountPath, inputDir, db.uuid);
+  if (!(await current(target))) return;
+  const previewId = await preparePreview(target);
+  if (!(await current(target))) return;
+  await request(
+    `${target.previewsPath}/${encodeURIComponent(previewId)}/deployments`,
+    "POST",
+    form,
+  );
   if (!(await current(target))) return;
   stage = "probe";
   const url = await deployedPreviewUrl(target);
