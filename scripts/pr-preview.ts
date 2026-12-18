@@ -387,7 +387,8 @@ async function report(number: number) {
   const url = process.env.PREVIEW_URL
     ? previewUrl(number, process.env.PREVIEW_URL)
     : undefined;
-  const body = `${marker}\n### PR Preview\n${reportStatus(closed, url)}\n\nSHA: \`${process.env.PR_SHA}\` / Preview: \`${names(number).preview}\`\n\n[実行ログ](https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID})`;
+  const sha = process.env.PR_SHA ?? current.head.sha;
+  const body = `${marker}\n### PR Preview\n${reportStatus(closed, url)}\n\nSHA: \`${sha}\` / Preview: \`${names(number).preview}\`\n\n[実行ログ](https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID})`;
   const comments = await pages(`${repository}/issues/${number}/comments`);
   const existing = comments.find(
     (comment) =>

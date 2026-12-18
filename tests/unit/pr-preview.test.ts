@@ -498,6 +498,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     "reports the cleanup result when a closed PR has cleaned_up=%s",
     async (cleanedUp, message) => {
       state.state = "closed";
+      vi.stubEnv("PR_SHA", undefined);
       vi.stubEnv("PREVIEW_STATUS", "success");
       vi.stubEnv("PREVIEW_CLEANED_UP", cleanedUp);
       vi.stubEnv(
@@ -508,7 +509,11 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
       expect(vi.mocked(request).mock.calls).toContainEqual([
         expect.stringContaining("/issues/123/comments"),
         "POST",
-        { body: expect.stringContaining(message) },
+        {
+          body: expect.stringContaining(
+            `${message}\n\nSHA: \`${state.head.sha}\``,
+          ),
+        },
       ]);
     },
   );
