@@ -210,6 +210,9 @@ importers:
       '@cloudflare/test-server':
         specifier: 0.1.8
         version: 0.1.8(@cloudflare/workers-types@5.20261208.1)(@types/node@26.6.12)
+      '@cloudflare/vite-plugin':
+        specifier: 2.0.3
+        version: 2.0.3(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(workerd@1.20261208.1)
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
@@ -249,12 +252,18 @@ importers:
       globals:
         specifier: ^17.15.0
         version: 17.15.0
+      mrmime:
+        specifier: ^2.0.1
+        version: 2.0.1
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
       prettier-plugin-svelte:
         specifier: ^4.2.0
         version: 4.2.0(prettier@3.10.3)(svelte@5.61.1(@typescript-eslint/types@8.76.0))
+      rolldown:
+        specifier: ^1.4.0
+        version: 1.4.0
       svelte:
         specifier: ^5.61.1
         version: 5.61.1(@typescript-eslint/types@8.76.0)
@@ -276,9 +285,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
-      wrangler:
-        specifier: ^4.173.1
-        version: 4.173.1(@types/node@26.6.12)(vitest@5.1.2)
 
 packages:
 

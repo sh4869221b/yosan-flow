@@ -1,5 +1,4 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { unstable_readConfig } from "wrangler";
 import config from "../../cloudflare.config.ts";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -15,24 +14,23 @@ test("only the isolated E2E build receives the reset token", () => {
   }
 });
 
-test.each(["development", "local-build", "preview", "production"])(
-  "%s uses the same Worker and database as the Wrangler fallback",
-  (mode) => {
-    const env = mode === "preview" || mode === "production" ? mode : undefined;
-    const wrangler = unstable_readConfig({ config: "wrangler.jsonc", env });
+test.each([
+  ["development", "yosan-flow-local", "yosan-flow-local", undefined],
+  ["local-build", "yosan-flow-local", "yosan-flow-local", undefined],
+  [
+    "preview",
+    "yosan-flow-preview",
+    "yosan-flow-preview",
+    "yosan-preview.sh4869221b.work",
+  ],
+  ["production", "yosan-flow", "yosan-flow-prod", "yosan.sh4869221b.work"],
+] as const)(
+  "%s targets the intended Worker and D1",
+  (mode, name, database, domain) => {
     const { worker } = config({ mode, isPreview: false });
-    const [db] = wrangler.d1_databases;
-    expect(worker.name).toBe(wrangler.name);
-    expect(worker.env.DB).toMatchObject({
-      type: "d1",
-      id: db.database_id,
-      name: db.database_name,
-    });
-    expect(worker.domains).toEqual(
-      wrangler.routes?.map((route) =>
-        typeof route === "string" ? route : route.pattern,
-      ),
-    );
+    expect(worker.name).toBe(name);
+    expect(worker.env.DB).toMatchObject({ type: "d1", name: database });
+    expect(worker.domains).toEqual(domain ? [domain] : undefined);
     expect(worker.workersDev).toBe(false);
     expect(worker.previewUrls).toBe(false);
   },

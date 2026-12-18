@@ -29,12 +29,9 @@ pnpm build
 pnpm exec vite preview --mode local-build
 ```
 
-When `wrangler.jsonc` bindings change, regenerate checked-in Worker types:
-
-```bash
-XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types
-XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" pnpm wrangler types worker-runtime.d.ts --include-env false
-```
+`pnpm exec svelte-kit sync` generates Worker types in `.cloudflare/types/index.d.ts`.
+Before running an individual test that needs them, run
+`pnpm exec cf workers types --mode local-build`.
 
 ## Project Shape
 
@@ -73,7 +70,7 @@ production. Real adapter behavior is verified by the built Worker E2E suite.
 - Keep the main dashboard optimized for quickly understanding today's allowance, today's usage, today's remaining amount, and the current period state.
 - Use existing repository patterns before introducing new abstractions.
 - Update relevant user-facing documentation when behavior changes.
-- Do not commit `.dev.vars`, `.env`, `.wrangler`, `.tmp-*`, `test-results`, or other local state.
+- Do not commit `.dev.vars`, `.env`, `.cloudflare`, `.wrangler`, `.tmp-*`, `test-results`, or other local state.
 
 ## Styling migration
 
@@ -767,10 +764,10 @@ SQL inventory, atomic-writer exceptions, D1 limits and verification boundaries.
   adoption. Never regenerate this baseline or apply the discarded initial CREATEs.
 - Drizzle's `_journal.json` starts at index 0 for this baseline. It intentionally
   does not claim the two legacy files. Preserve journal/snapshot IDs and history.
-  Wrangler and cf share a ledger that records every applied SQL filename in `d1_migrations`.
-- Wrangler and cf both use the flat `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts numerically after
+  D1 records every applied SQL filename in `d1_migrations`.
+- cf uses the flat `migrations/*.sql` pattern. Drizzle's timestamp prefix sorts after
   `0001` and `0002`; metadata JSON is never applied. Never switch back
-  to index prefixes, move files, or use `wrangler d1 migrations create` alongside
+  to index prefixes, move files, or use `cf d1 migrations create` alongside
   Drizzle generation. Generate sequentially; verify filenames and journal order
   after parallel branch work or timestamp collisions before applying anything.
 
@@ -811,7 +808,7 @@ separate schema change. Do not treat snapshot equality as physical-schema equali
 
 ```bash
 pnpm db:check
-pnpm wrangler d1 migrations list DB --local
+pnpm run cf:migrate:local --list
 pnpm run cf:migrate:local
 pnpm test:unit
 pnpm test:integration
@@ -855,8 +852,8 @@ The checks deliberately cover different failure modes:
   accepted without dropping the original-column preservation checks.
 - **Runtime:** run default API/repository/atomic writer SQL through a real SQLite
   D1 adapter, and separately run cf local D1 migrations on fresh and
-  Wrangler-seeded legacy state. Repeated apply must retain records/data. The adapter is not
-  the D1 runtime; Wrangler/E2E coverage remains necessary.
+  state seeded with the two legacy migrations. Repeated apply must retain migration records
+  and application data. E2E also exercises the built Worker with local D1.
 
 Negative controls prove missing SQL/snapshot generation, immutable-history edits,
 physical drift, row/value/rowid loss and invalid SQL fail. A generated additive
@@ -874,7 +871,7 @@ quality baseline to make the gate green.
 For an existing local DB, inspect its recorded filenames without changing them:
 
 ```bash
-pnpm wrangler d1 execute DB --local --command "SELECT name FROM d1_migrations ORDER BY id"
+pnpm exec cf d1 raw 00000000-0000-4000-8000-000000000001 --local --sql "SELECT name FROM d1_migrations ORDER BY id"
 ```
 
 If existing data is present but either legacy migration is pending or its record
@@ -896,8 +893,6 @@ XDG_CONFIG_HOME="$PWD/.tmp-xdg-config" YOSAN_FLOW_FORCE_IN_MEMORY_DEV=1 pnpm dev
 
 ## Cloudflare Deployments
 
-Do not deploy with bare `wrangler deploy`. The top-level D1 database id in `wrangler.jsonc` is a local placeholder.
-
 Use environment-specific scripts:
 
 ```bash
@@ -911,20 +906,14 @@ modes and disable resource provisioning. Append `--dry-run` to inspect the build
 before deployment. Only the production SSR build generates source maps.
 Use `pnpm build` for local testing because Vite defaults to production mode.
 
-Remote D1 scripts pass the matching `cloudflare.config.ts` database ID to cf.
-The migration `--dry-run` checks arguments only. Keep Wrangler for the existing
-local D1 ID (cf rejects the nil UUID), ledger compatibility tests, checked-in
-runtime types, PR Preview packaging and deployment with `--ignore-base-config`,
-and rollback. Keep both configs in sync.
-Before deploying, verify Access and compare the target D1 ID with the existing
-database and the corresponding Wrangler environment. Never deploy the placeholder.
+D1 migration scripts use the same environment-specific database IDs as the
+Worker build. The migration `--dry-run` checks arguments only. Verify Access and
+compare the selected database ID with the deployed environment before applying
+migrations or deploying.
 
-If cf deployment fails, rebuild with `pnpm exec vite build --mode preview` and
-check `pnpm exec wrangler deploy --config wrangler.jsonc --env preview --dry-run`.
-After verifying the target, omit `--dry-run` to deploy. For production, replace
-both occurrences of `preview` with `production`. If the adapter itself fails,
-use the previous known-good revision with its frozen lockfile and matching
-deployment script. Neither rollback requires replaying D1 migrations.
+For rollback, use the previous known-good revision with its frozen lockfile and
+matching deployment script. Check compatibility with the current database schema
+before deploying. Do not replay migrations during rollback.
 
 ## Commit Messages
 

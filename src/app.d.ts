@@ -1,4 +1,4 @@
-import "../worker-runtime.d.ts";
+import "../.cloudflare/types/index.d.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 
 declare global {

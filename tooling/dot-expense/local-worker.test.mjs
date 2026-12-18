@@ -15,7 +15,7 @@ before(async () => {
   assert.deepEqual(config.env.DB, {
     type: "d1",
     name: "yosan-flow-local",
-    id: "00000000-0000-0000-0000-000000000000",
+    id: "00000000-0000-4000-8000-000000000001",
   });
   // Supply synthetic queue events inside workerd so the consumer uses the real
   // YOSAN service binding. The production consumer still exports queue only.

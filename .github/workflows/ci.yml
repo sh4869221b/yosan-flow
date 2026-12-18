@@ -222,6 +222,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Test the single-module PR Preview in workerd
+        run: |
+          pnpm run build:pr-preview
+          node --test tooling/pr-preview/bundle.test.mjs
+
       - name: Test the built Worker and Dot expense consumer
         run: node --test tooling/dot-expense/*.test.mjs
 

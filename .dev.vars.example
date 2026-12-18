@@ -1,4 +1,4 @@
-# Copy this file to `.dev.vars` for local `wrangler dev` settings.
+# Copy this file to `.dev.vars` for local `pnpm dev` settings.
 # Keep secrets out of source control.
 
 # Optional: force in-memory services for Vite local development only.

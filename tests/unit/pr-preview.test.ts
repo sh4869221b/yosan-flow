@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   cleanupNumbers,
-  configs,
   names,
   previewUrl,
   selectDatabase,
@@ -19,7 +24,7 @@ vi.mock("../../scripts/pr-preview-api.ts", () => ({
 const uuid = "11111111-1111-4111-8111-111111111111";
 const db = { name: "yosan-flow-pr-123", uuid };
 const publicUrl = "https://pr-123-yosan-flow-pr.test.workers.dev";
-const parent = JSON.parse(readFileSync("wrangler.pr-preview.json", "utf8"));
+const previewPath = `/accounts/${"a".repeat(32)}/workers/workers/yosan-flow-pr/previews`;
 const argv = process.argv;
 let directory: string;
 let remoteDatabases: (typeof db)[];
@@ -31,7 +36,7 @@ let event: Record<string, unknown>;
 let previewExists: boolean;
 let commands: string[][];
 let output: string;
-let generated: ReturnType<typeof configs> | undefined;
+let deployment: FormData | undefined;
 
 function databaseRequest(path: string, method: string, body: unknown) {
   if (path.endsWith("/d1/database") && method === "POST") {
@@ -43,6 +48,29 @@ function databaseRequest(path: string, method: string, body: unknown) {
     return db;
   }
   throw new Error("Unexpected database fake request");
+}
+
+function previewRequest(path: string, method: string, body: unknown) {
+  if (path === `${previewPath}?ignore_base_config=true` && method === "POST") {
+    previewExists = true;
+    return { name: "pr-123", id: uuid };
+  }
+  if (path === `${previewPath}/${uuid}/deployments` && method === "POST") {
+    deployment = body as FormData;
+    return {};
+  }
+  if (path.endsWith("/assets-upload-session")) {
+    const { manifest } = body as {
+      manifest: Record<string, { hash: string }>;
+    };
+    return { jwt: "upload", buckets: [[manifest["/app.js"].hash]] };
+  }
+  if (path.endsWith("/assets/upload?base64=true")) return { jwt: "done" };
+  if (path.endsWith("/previews/pr-123"))
+    return previewExists
+      ? { name: "pr-123", id: uuid, urls: [publicUrl] }
+      : null;
+  throw new Error(`Unexpected fake API: ${method} ${path}`);
 }
 
 beforeEach(() => {
@@ -68,7 +96,12 @@ beforeEach(() => {
   remoteDatabases = [];
   previewExists = false;
   commands = [];
-  generated = undefined;
+  deployment = undefined;
+  mkdirSync(join(directory, "worker"));
+  mkdirSync(join(directory, "assets"));
+  writeFileSync(join(directory, "worker", "_worker.js"), "export default {}");
+  writeFileSync(join(directory, "assets", "app.js"), "console.log(1)");
+  writeFileSync(join(directory, "assets", "_headers"), "/*\n  X-Test: ok");
   vi.mocked(pages).mockImplementation(async (path) => {
     if (path.includes("d1/database")) return remoteDatabases;
     if (path.includes("/jobs"))
@@ -78,28 +111,15 @@ beforeEach(() => {
   vi.mocked(request).mockImplementation(async (path, method = "GET", body) => {
     if (path.includes("/pulls/123")) return structuredClone(state);
     if (path.endsWith("/deployments/latest")) return null;
-    if (path.endsWith("/previews/pr-123"))
-      return previewExists
-        ? { name: "pr-123", id: uuid, urls: [publicUrl] }
-        : null;
     if (path.includes("/d1/database"))
       return databaseRequest(path, method, body);
     if (path.includes("/comments")) return {};
-    throw new Error(`Unexpected fake API: ${method} ${path}`);
+    return previewRequest(path, method, body);
   });
-  vi.mocked(runCli).mockImplementation((tool, args) => {
-    expect(tool).toBe(args[0] === "preview" ? "wrangler" : "cf");
+  vi.mocked(runCli).mockImplementation((args) => {
     commands.push(args);
-    if (args[0] === "d1") {
-      const migration = args;
-      const preview = JSON.parse(
-        readFileSync(".tmp-pr-preview-123.json", "utf8"),
-      );
-      generated = { migration, preview };
-    }
-    if (args[0] === "preview" && args[1] === "--name") previewExists = true;
     if (args[1] === "delete") previewExists = false;
-    return "🌀 Building list of assets...\nPreview deployed";
+    return "";
   });
   vi.stubGlobal(
     "fetch",
@@ -119,7 +139,6 @@ beforeEach(() => {
 afterEach(() => {
   process.argv = argv;
   process.exitCode = 0;
-  rmSync(".tmp-pr-preview-123.json", { force: true });
   rmSync(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -182,26 +201,6 @@ describe("PR Preview isolation policy", () => {
     ).toThrow("Shared");
     expect(() => selectDatabase(123, [db, db], [])).toThrow("Ambiguous");
     expect(selectDatabase(124, [db], [])).toBeUndefined();
-  });
-  it("generates identical migration/Preview bindings without production inheritance", () => {
-    const result = configs(
-      123,
-      db,
-      {
-        ...parent,
-        vars: { SECRET: "never" },
-        d1_databases: [{ database_id: "production" }],
-      },
-      directory,
-    );
-    expect(result.preview.previews.d1_databases[0].database_id).toBe(uuid);
-    expect(result.migration).toContain(uuid);
-    expect(result.preview).not.toHaveProperty("d1_databases");
-    expect(JSON.stringify(result)).not.toMatch(/SECRET|production|E2E/);
-    expect(
-      configs(124, { ...db, name: "yosan-flow-pr-124" }, parent, directory)
-        .preview.previews.d1_databases[0].database_name,
-    ).not.toBe(db.name);
   });
   it("rejects other PR URLs, redirects and unrelated origins", () => {
     for (const value of [
@@ -286,7 +285,8 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     const original = vi.mocked(request).getMockImplementation()!;
     vi.mocked(request).mockImplementation(async (...args) => {
       const response = await original(...args);
-      if (args[0].endsWith("/previews/pr-123")) state.state = "open";
+      if (args[0].endsWith("/previews/pr-123") && previewExists)
+        state.state = "open";
       return response;
     });
     await run("cleanup");
@@ -320,22 +320,40 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
   );
   it("migrates before deploy and probes the URL returned by the Cloudflare API", async () => {
     await run("deploy");
-    expect(commands.map((args) => args[0])).toEqual(["d1", "preview"]);
-    expect(generated!.migration).toEqual([
-      "d1",
-      "migrations",
-      "apply",
-      generated!.preview.previews.d1_databases[0].database_id,
-      "--dir",
-      join(directory, "migrations"),
+    expect(commands).toEqual([
+      [
+        "d1",
+        "migrations",
+        "apply",
+        uuid,
+        "--dir",
+        join(directory, "migrations"),
+      ],
     ]);
-    expect(generated!.preview).toMatchObject({
-      main: join(directory, "worker", "_worker.js"),
-      assets: { directory: join(directory, "assets") },
-      no_bundle: true,
-      find_additional_modules: false,
+    expect(request).toHaveBeenCalledWith(
+      `${previewPath}?ignore_base_config=true`,
+      "POST",
+      expect.objectContaining({ name: "pr-123" }),
+    );
+    const uploaded = vi
+      .mocked(request)
+      .mock.calls.find(([path]) =>
+        path.endsWith("/assets/upload?base64=true"),
+      )!;
+    expect(uploaded[4]).toBe("upload");
+    const [asset] = (uploaded[2] as FormData).values();
+    expect(await (asset as File).text()).toBe(
+      Buffer.from("console.log(1)").toString("base64"),
+    );
+    const metadata = JSON.parse(String(deployment!.get("metadata")));
+    expect(metadata.env).toEqual({
+      DB: { type: "d1", database_id: uuid },
+      ASSETS: { type: "assets" },
     });
-    expect(commands[1]).toContain("--ignore-base-config");
+    expect(metadata.assets.jwt).toBe("done");
+    expect(
+      (deployment!.getAll("files") as File[]).map((file) => file.name),
+    ).toEqual(["_worker.js", "_headers"]);
     expect(fetch).toHaveBeenCalledWith(`${publicUrl}/`, expect.any(Object));
     expect(fetch).toHaveBeenCalledWith(
       `${publicUrl}/api/periods`,
@@ -346,7 +364,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
   it("does not probe or publish a URL for another Preview", async () => {
     const original = vi.mocked(request).getMockImplementation()!;
     vi.mocked(request).mockImplementation(async (...args) =>
-      args[0].endsWith("/previews/pr-123")
+      args[0].endsWith("/previews/pr-123") && previewExists
         ? { name: "pr-123", urls: [publicUrl.replace("123", "124")] }
         : original(...args),
     );
@@ -356,6 +374,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
   });
   it("reuses the PR database on additional pushes", async () => {
     remoteDatabases = [db];
+    previewExists = true;
     await run("deploy");
     expect(
       vi
@@ -365,7 +384,14 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
             path.endsWith("/d1/database") && method === "POST",
         ),
     ).toBe(false);
-    expect(generated!.preview.previews.d1_databases[0].database_id).toBe(uuid);
+    expect(request).toHaveBeenCalledWith(
+      `${previewPath}/pr-123`,
+      "PATCH",
+      expect.objectContaining({ observability: expect.any(Object) }),
+    );
+    expect(
+      JSON.parse(String(deployment!.get("metadata"))).env.DB.database_id,
+    ).toBe(uuid);
   });
   it("does not deploy when migration fails", async () => {
     vi.mocked(runCli).mockImplementation(() => {
@@ -455,15 +481,13 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
   });
   it("cleans up instead of deploying when close occurs after migration", async () => {
     const original = vi.mocked(runCli).getMockImplementation()!;
-    vi.mocked(runCli).mockImplementation((tool, args) => {
-      const result = original(tool, args);
+    vi.mocked(runCli).mockImplementation((args) => {
+      const result = original(args);
       if (args[0] === "d1") state.state = "closed";
       return result;
     });
     await run("deploy");
-    expect(
-      commands.some((args) => args[0] === "preview" && args[1] === "--name"),
-    ).toBe(false);
+    expect(deployment).toBeUndefined();
     expect(remoteDatabases).toEqual([]);
     expect(readFileSync(output, "utf8")).toContain("cleaned_up=true");
   });

@@ -1,22 +1,28 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import config from "../cloudflare.config.ts";
+import { databases } from "./cloudflare-databases.ts";
 
 const [, , mode, ...args] = process.argv;
 assert(
-  mode === "preview" || mode === "production",
-  "Expected preview or production",
+  mode === "local" || mode === "preview" || mode === "production",
+  "Expected local, preview or production",
 );
 assert(
-  args.length === 0 || (args.length === 1 && args[0] === "--dry-run"),
-  "Only --dry-run is supported",
+  args.length === 0 ||
+    (args.length === 1 && ["--dry-run", "--list"].includes(args[0])),
+  "Only --list or --dry-run is supported",
 );
 
-// cf requires an ID, not the DB binding name. Use the deployment's own target.
-const { worker } = config({ mode, isPreview: false });
-assert(worker.env.DB.id, "Missing D1 database ID");
+const list = args[0] === "--list";
 execFileSync(
   "cf",
-  ["d1", "migrations", "apply", worker.env.DB.id, "--mode", mode, ...args],
+  [
+    "d1",
+    "migrations",
+    list ? "list" : "apply",
+    databases[mode].id,
+    ...(mode === "local" ? ["--local"] : ["--mode", mode]),
+    ...(list ? [] : args),
+  ],
   { stdio: "inherit" },
 );

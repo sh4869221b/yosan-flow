@@ -52,7 +52,7 @@ function fixture(): string {
         "@playwright/test": "*",
         "drizzle-orm": "*",
         vitest: "*",
-        wrangler: "*",
+        cf: "*",
       },
     }),
   );
@@ -177,11 +177,10 @@ execFileSync("missing-project-tool", []);`,
     ).toBe(true);
   });
 
-  it("excludes exact generated Worker types but still analyzes authored declarations", () => {
+  it("excludes generated Worker types but still analyzes authored declarations", () => {
     const directory = fixture();
     for (const path of [
-      "worker-configuration.d.ts",
-      "worker-runtime.d.ts",
+      ".cloudflare/types/index.d.ts",
       ".svelte-kit/generated.ts",
       ".wrangler/generated.ts",
       ".tmp-state/generated.ts",

@@ -16,9 +16,7 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     sveltekit({
       adapter: createAdapter?.({
-        persistState: {
-          path: mode === "e2e" ? ".tmp-wrangler-state" : ".wrangler/state",
-        },
+        persistState: mode === "e2e" ? { path: ".tmp-wrangler-state" } : true,
       }),
       preprocess: vitePreprocess(),
       // Preserve the pre-migration background polling behavior.

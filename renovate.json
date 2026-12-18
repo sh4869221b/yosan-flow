@@ -49,6 +49,7 @@
         "@sveltejs/kit",
         "@sveltejs/vite-plugin-svelte",
         "bits-ui",
+        "cf",
         "drizzle-kit",
         "drizzle-orm",
         "effect",
@@ -56,8 +57,7 @@
         "svelte-check",
         "typescript",
         "vite",
-        "vitest",
-        "wrangler"
+        "vitest"
       ],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true

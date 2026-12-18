@@ -1,8 +1,7 @@
 # PRごとの公開Preview（#544）
 
-SvelteKit / Cloudflare adapter / Wrangler Worker Previewsを使用します。
-既存の`wrangler.jsonc`、保護された共用
-preview、本番D1、Access、CI / E2Eの設定は変更しません。
+SvelteKit のビルドを PR ごとの Worker Preview に配備します。
+保護された共用 preview、本番 D1、Access と分離しています。
 
 ## 配備までに必要な設定（管理者による別途作業）
 
@@ -21,11 +20,14 @@ preview、本番D1、Access、CI / E2Eの設定は変更しません。
    `PR_PREVIEW_CLOUDFLARE_ACCOUNT_ID` を登録します。既存本番用secretを流用しません。
    配備ジョブの`GITHUB_TOKEN`はPR状態の確認とPRコメント更新に使用します。
 4. クリーンなmain checkoutから、専用親Workerだけを初期配備します。
-   `pnpm exec wrangler deploy --config wrangler.pr-preview.json`
+   `pnpm exec vite build tooling/pr-preview` の後、リポジトリ直下で
+   `(cd tooling/pr-preview && ../../node_modules/.bin/cf deploy --prebuilt --no-provision --dry-run)`
+   を実行します。出力が `yosan-flow-pr` 用で binding がないことを確認し、初回のみ
+   同じコマンドから `--dry-run` を外します。
    `workers_dev: false` / `preview_urls: true`を確認します。親は404だけを返し、DB・assets・
    vars・secret・routeを持ちません。Version URLもアプリを公開しません。
-   Preview Baseにもbinding/secretを登録しません。PR作成コマンドは
-   `--ignore-base-config`を使います。既存PreviewにDB/ASSETS以外のbindingやsecretが
+   Preview Baseにもbinding/secretを登録しません。Preview 作成 API は
+   `ignore_base_config=true`を使います。既存PreviewにDB/ASSETS以外のbindingやsecretが
    ある場合、継承を避けるため配備を拒否します。親の設定を既存Workerへ適用しません。
 5. このworkflowがdefault branchに入ってから有効になります。既に開いている同一repo
    PRはCIを再実行すると対象になります。fork / 古いHEAD / CI失敗はrun summaryにskipを残します。
@@ -34,8 +36,8 @@ preview、本番D1、Access、CI / E2Eの設定は変更しません。
 
 `CI`の`workflow_run.completed`から、pull_request起点・同一repo・最新HEAD・成功した
 `Quality checks`を確認します。PRのHEADは読み取り権限のビルドジョブでインストールし、
-Workerをバンドルします。配備ジョブは別のランナーでdefault branchの制御コードと
-lockfileに固定したcfとWranglerを使います。ジョブ間で依存キャッシュを共有せず、
+`pnpm build` と `pnpm run build:pr-preview` で単一の Worker モジュールを生成します。配備ジョブは別のランナーでdefault branchの制御コードと
+lockfile に固定した cf を使います。ジョブ間で依存キャッシュを共有せず、
 Workerバンドル・公開アセット・SQLだけを配備ジョブの一時ディレクトリに取り込みます。
 配備ジョブはバンドルを再ビルドせず、配備時にだけCloudflare credentialを渡します。
 PRのmigrationだけを`yosan-flow-pr-<番号>`に適用し、成功後に`pr-<番号>`を配備します。
@@ -43,9 +45,13 @@ DBは既存なら再利用し、migration履歴を維持します。seedや既�
 PR内でも一度適用したSQLは書き換えず、追加migrationで変更します。cfはWranglerと共通の履歴に適用済みの
 ファイル名を記録するため、同名SQLの書換えを再適用しません。自動resetでデータを捨てる動作はありません。
 
-`previews.d1_databases.DB` と `cf d1 migrations apply` には同じ専用 DB の UUID を使います。
-配備は親の設定を継承しないよう `wrangler preview --ignore-base-config` を維持します。
-一時設定はrootの`.tmp-pr-*.json`だけです。共用・本番・placeholder UUIDと重複するDB、
+配備時の `env.DB.database_id` と `cf d1 migrations apply` には同じ専用 DB の UUID を使います。
+[Preview 作成 API](https://developers.cloudflare.com/api/workers/previews/methods/create/) で
+親の設定継承を無効にし、既存の Preview は再利用します。
+[静的アセットのアップロード](https://developers.cloudflare.com/workers/static-assets/direct-upload/) 後、
+[配備 API](https://developers.cloudflare.com/api/workers/previews/deployments/methods/create/) には
+固定した Preview の ID、単一モジュール、アセットと DB の情報だけを渡します。
+共用・本番・開発・E2E の UUID と重複する DB、
 同じUUIDを持つ別DB、曖昧な名前は拒否します。productionや共用previewのrouteは継承しません。
 
 配備後はCloudflare APIから取得したPreviewの公開URLを検証し、認証なし・redirectなしで`/`のHTMLと
@@ -93,7 +99,8 @@ close/reopenの順序や配備不明時は、先にCloudflare側の現在state�
 手動棚卸し（read-only）:
 
 ```bash
-pnpm exec wrangler preview list --config wrangler.pr-preview.json --json
+curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/yosan-flow-pr/previews"
 pnpm exec cf d1 list
 gh pr list --state open --repo sh4869221b/yosan-flow
 ```
