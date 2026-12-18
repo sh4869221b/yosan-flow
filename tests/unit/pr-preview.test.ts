@@ -88,7 +88,7 @@ beforeEach(() => {
     throw new Error(`Unexpected fake API: ${method} ${path}`);
   });
   vi.mocked(runCli).mockImplementation((tool, args) => {
-    expect(tool).toBe(args[0] === "d1" ? "cf" : "wrangler");
+    expect(tool).toBe(args[0] === "preview" ? "wrangler" : "cf");
     commands.push(args);
     if (args[0] === "d1") {
       const migration = args;
@@ -399,8 +399,14 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     remoteDatabases = [db];
     previewExists = true;
     await run("cleanup");
-    expect(commands[0]).toContain("delete");
-    expect(commands[0]).toContain("pr-123");
+    expect(commands[0]).toEqual([
+      "previews",
+      "delete",
+      "pr-123",
+      "--worker",
+      "yosan-flow-pr",
+      "--force",
+    ]);
     expect(vi.mocked(request).mock.calls).toContainEqual([
       expect.stringContaining(uuid),
       "DELETE",

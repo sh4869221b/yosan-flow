@@ -69,7 +69,7 @@ reopen後の古いclose処理は削除しません。
 D1と専用親WorkerのPreviewを列挙し、完全一致する名前から抽出した番号を、
 GitHub APIで閉鎖済みと判定された同一リポジトリのPRと突き合わせます。配備と同じPR単位の
 直列化を利用し、削除の直前にも閉鎖状態を再確認します。1回につき最大32件で、3件ずつ処理します。
-Previewの実在・名前・IDを確認し、公式`wrangler preview delete`で削除します。
+Previewの実在・名前・IDを確認し、`cf previews delete`で削除します。
 D1は完全一致名から実UUIDを再取得・検証して削除します。既にないリソースだけ成功扱いにし、
 権限/API/上限エラーを不存在として隠しません。Preview削除失敗ならD1は残して再試行可能にします。
 
@@ -94,7 +94,7 @@ close/reopenの順序や配備不明時は、先にCloudflare側の現在state�
 
 ```bash
 pnpm exec wrangler preview list --config wrangler.pr-preview.json --json
-pnpm exec wrangler d1 list --json
+pnpm exec cf d1 list
 gh pr list --state open --repo sh4869221b/yosan-flow
 ```
 
@@ -103,8 +103,8 @@ gh pr list --state open --repo sh4869221b/yosan-flow
 確認し、承認してから以下を実行します。名前の部分一致やprefix一括削除はしません。
 
 ```bash
-pnpm exec wrangler preview delete --name pr-123 --skip-confirmation --config wrangler.pr-preview.json
-pnpm exec wrangler d1 delete <確認したPR専用UUID> --skip-confirmation
+pnpm exec cf previews delete pr-123 --worker yosan-flow-pr
+pnpm exec cf d1 delete <確認したPR専用UUID>
 ```
 
 ## 実機の受け入れ確認（未実施）

@@ -170,7 +170,6 @@ async function cleanup(target: Resources) {
   stage = "cleanup";
   if (!isClosedHere(await pr(target.number))) return;
   const db = await target.find();
-  writeFileSync(target.configPath, JSON.stringify(parent));
   const existing = await request(
     target.previewPath,
     "GET",
@@ -185,14 +184,13 @@ async function cleanup(target: Resources) {
       "Unexpected Preview identity",
     );
     if (!isClosedHere(await pr(target.number))) return;
-    runCli("wrangler", [
-      "preview",
+    runCli("cf", [
+      "previews",
       "delete",
-      "--name",
       target.preview,
-      "--skip-confirmation",
-      "--config",
-      target.configPath,
+      "--worker",
+      workerName,
+      "--force",
     ]);
   }
   if (db) {
