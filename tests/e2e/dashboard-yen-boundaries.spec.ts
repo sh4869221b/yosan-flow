@@ -66,7 +66,7 @@ for (const unavailable of [true, false]) {
     // A separate local runtime supplies rows that the current public API cannot
     // create. The normal Playwright database is isolated from this fixture.
     const harness = createTestHarness({
-      workers: [{ configPath: ".svelte-kit/cloudflare/worker/wrangler.json" }],
+      workers: [{ configPath: "wrangler.jsonc" }],
     });
     try {
       const { url } = await harness.listen();

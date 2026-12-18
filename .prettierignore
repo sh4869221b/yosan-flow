@@ -3,6 +3,7 @@ pnpm-lock.yaml
 .svelte-kit
 build
 .wrangler
+.cloudflare
 .tmp-*
 test-results
 playwright-report

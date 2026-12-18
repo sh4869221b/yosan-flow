@@ -6,11 +6,7 @@ import { join, resolve } from "node:path";
 
 const manifestPath = ".tmp-e2e-build.json";
 const timingPath = ".tmp-e2e-timing.json";
-const outputPaths = [
-  ".svelte-kit/cloudflare",
-  ".wrangler/deploy",
-  ".svelte-kit/output",
-];
+const outputPaths = [".cloudflare/output/v1", ".svelte-kit/output"];
 
 export function e2eEnvironment() {
   return {
@@ -86,11 +82,13 @@ function identity() {
 
 function outputDigest() {
   // Hash all served assets as well as the Worker, and reject missing output.
-  readFileSync(".svelte-kit/cloudflare/worker/index.js");
-  readFileSync(".svelte-kit/cloudflare/worker/server.js");
-  readFileSync(".svelte-kit/cloudflare/worker/wrangler.json");
-  readFileSync(".svelte-kit/cloudflare/client/_app/version.json");
-  readFileSync(".wrangler/deploy/config.json");
+  readFileSync(".cloudflare/output/v1/workers/default/bundle/index.js");
+  readFileSync(".cloudflare/output/v1/workers/default/bundle/server.js");
+  readFileSync(".cloudflare/output/v1/workers/default/worker.config.json");
+  readFileSync(
+    ".cloudflare/output/v1/workers/default/assets/_app/version.json",
+  );
+  readFileSync(".cloudflare/output/v1/config.json");
   readFileSync(".svelte-kit/output/server/index.js");
   const hash = createHash("sha256");
   function visit(directory: string) {

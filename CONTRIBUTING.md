@@ -25,7 +25,8 @@ pnpm dev
 For Workers-like local execution, use Wrangler:
 
 ```bash
-pnpm wrangler dev
+pnpm build
+pnpm wrangler dev --config wrangler.jsonc
 ```
 
 When `wrangler.jsonc` bindings change, regenerate checked-in Worker types:
@@ -905,9 +906,23 @@ pnpm run deploy:preview
 pnpm run deploy:production
 ```
 
-Each script builds with the corresponding `CLOUDFLARE_ENV` before deploying. The Cloudflare adapter generates a Wrangler config for that build target; do not reuse a root/local build or pass the checked-in config directly to deploy.
+Adapter v10 reads `cloudflare.config.ts` and writes the Worker and assets to
+`.cloudflare/output/v1/workers/default`. The scripts use matching Vite and cf
+modes and disable resource provisioning. Append `--dry-run` to inspect the build
+before deployment. Only the production SSR build generates source maps.
+Use `pnpm build` for local testing because Vite defaults to production mode.
 
-Before preview or production deploys, confirm the matching `env.preview` or `env.production` D1 `database_id` is not `00000000-0000-0000-0000-000000000000`.
+Keep `wrangler.jsonc` and Wrangler for D1 migration file selection, local Worker
+tests, PR Preview packaging, types, tail and rollback. Keep both configs in sync.
+Before deploying, verify Access and compare the target D1 ID with the existing
+database and the corresponding Wrangler environment. Never deploy the placeholder.
+
+If cf deployment fails, rebuild with `pnpm exec vite build --mode preview` and
+check `pnpm exec wrangler deploy --config wrangler.jsonc --env preview --dry-run`.
+After verifying the target, omit `--dry-run` to deploy. For production, replace
+both occurrences of `preview` with `production`. If the adapter itself fails,
+use the previous known-good revision with its frozen lockfile and matching
+deployment script. Neither rollback requires replaying D1 migrations.
 
 ## Commit Messages
 

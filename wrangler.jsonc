@@ -1,13 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "yosan-flow",
+  "name": "yosan-flow-local",
+  "main": ".cloudflare/output/v1/workers/default/bundle/index.js",
   "compatibility_date": "2026-04-18",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "binding": "ASSETS",
-    "directory": ".svelte-kit/cloudflare/client",
+    "directory": ".cloudflare/output/v1/workers/default/assets",
   },
   "d1_databases": [
     {

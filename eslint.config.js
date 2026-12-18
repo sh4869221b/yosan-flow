@@ -10,6 +10,7 @@ export default defineConfig(
       "build/",
       "node_modules/",
       ".wrangler/",
+      ".cloudflare/",
       ".tmp-*/",
       "coverage/",
       "test-results/",

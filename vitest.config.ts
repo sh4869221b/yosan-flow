@@ -2,8 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import viteConfig from "./vite.config.ts";
 
-export default defineConfig({
-  ...viteConfig,
+export default defineConfig((env) => ({
+  ...viteConfig(env),
   test: {
     dir: "tests",
     // Resolve the native Workers import so vi.mock can replace it in Node.
@@ -23,4 +23,4 @@ export default defineConfig({
       exclude: ["src/lib/server/db/d1-types.ts", "src/routes/api/__test/**"],
     },
   },
-});
+}));

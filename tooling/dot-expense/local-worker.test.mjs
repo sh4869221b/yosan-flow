@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { createTestHarness } from "wrangler";
+import { createTestHarness, unstable_readConfig } from "wrangler";
 
-const appConfig = ".svelte-kit/cloudflare/worker/wrangler.json";
+const appConfig = "wrangler.jsonc";
 const origin = "https://example.test";
 const max = Number.MAX_SAFE_INTEGER;
 let harness, app, consumer, db, epoch, fixtureDir;
 
 before(async () => {
-  const config = JSON.parse(await readFile(appConfig, "utf8"));
-  assert.equal(config.name, "yosan-flow", "Build the local Worker first");
+  const config = unstable_readConfig({ config: appConfig });
+  assert.equal(config.name, "yosan-flow-local", "Build the local Worker first");
   assert.deepEqual(
     config.d1_databases.map(({ binding, database_id }) => [
       binding,

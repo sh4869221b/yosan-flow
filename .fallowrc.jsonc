@@ -38,6 +38,7 @@
     // SvelteKit/Cloudflare output and local test state are not authored source.
     ".svelte-kit/**",
     ".wrangler/**",
+    ".cloudflare/**",
     ".tmp-*/**",
     "test-results/**",
     "playwright-report/**",

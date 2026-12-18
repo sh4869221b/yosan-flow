@@ -38,7 +38,7 @@ export default defineConfig({
       ` && mkdir -p "${persistDir}" "${xdgConfigHome}/.wrangler/logs"`,
       ` && ${build}`,
       ` && ${e2eEnv} pnpm wrangler d1 migrations apply DB --local --persist-to "${persistDir}"`,
-      ` && exec env ${e2eEnv} ./node_modules/.bin/wrangler dev --local --persist-to "${persistDir}" --ip ${host} --port ${port} --var YOSAN_FLOW_E2E_RESET_TOKEN:local-e2e-reset-token`,
+      ` && exec env ${e2eEnv} ./node_modules/.bin/wrangler dev --local --persist-to "${persistDir}" --config wrangler.jsonc --ip ${host} --port ${port} --var YOSAN_FLOW_E2E_RESET_TOKEN:local-e2e-reset-token`,
       "'",
     ].join(""),
     reuseExistingServer: false,

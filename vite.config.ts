@@ -8,9 +8,12 @@ import { defineConfig } from "vite";
 const adapter =
   process.env.VITEST === "true"
     ? undefined
-    : (await import("@sveltejs/adapter-cloudflare")).default();
+    : (await import("@sveltejs/adapter-cloudflare")).default({
+        persistState: { path: ".wrangler/state" },
+      });
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  environments: { ssr: { build: { sourcemap: mode === "production" } } },
   plugins: [
     tailwindcss(),
     sveltekit({
@@ -20,4 +23,4 @@ export default defineConfig({
       version: { pollInterval: 0 },
     }),
   ],
-});
+}));

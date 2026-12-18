@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20260507.1 2026-04-18 nodejs_compat
 declare namespace Cloudflare {
   interface GlobalProps {
-    mainModule: typeof import("./.svelte-kit/cloudflare/_worker");
+    mainModule: typeof import("./.cloudflare/output/v1/workers/default/bundle/index");
   }
   interface PreviewEnv {
     DB: D1Database;

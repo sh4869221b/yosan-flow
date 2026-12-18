@@ -60,18 +60,16 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm exec vite build --mode local-build
       - name: Prepare Worker bundle, assets and SQL
         run: |
           payload="$RUNNER_TEMP/pr-preview-input"
-          build=.svelte-kit/cloudflare
-          config="$build/worker/.tmp-preview-wrangler.json"
+          build=.cloudflare/output/v1/workers/default
           # The adapter emits split modules. Only the read-only job bundles
           # them; the credentialed job still accepts just one Worker file.
-          jq 'del(.no_bundle, .rules)' "$build/worker/wrangler.json" > "$config"
           mkdir -p "$payload/worker" "$payload/migrations" "$payload/assets"
           bundle="$RUNNER_TEMP/pr-preview-worker.multipart"
-          pnpm exec wrangler deploy --dry-run --config "$config" --outfile "$bundle"
+          pnpm exec wrangler deploy --dry-run --env="" --config wrangler.jsonc --outfile "$bundle"
           python3 - "$bundle" "$payload/worker/_worker.js" <<'PYTHON'
           import json
           import re
@@ -94,7 +92,7 @@ jobs:
           Path(sys.argv[2]).write_bytes(modules[0].get_payload(decode=True))
           PYTHON
           node --check "$payload/worker/_worker.js"
-          rsync -a "$build/client/" "$payload/assets/"
+          rsync -a "$build/assets/" "$payload/assets/"
           cp migrations/*.sql "$payload/migrations/"
       - uses: actions/upload-artifact@v7
         with:
