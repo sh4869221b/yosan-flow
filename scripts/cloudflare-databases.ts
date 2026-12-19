@@ -12,7 +12,7 @@ export const databases = {
     id: "cfcff0f4-f8e1-4e25-b8ef-af2e11ca0df3",
   },
   production: {
-    name: "yosan-flow-prod",
+    name: "yosan-flow",
     id: "243d7022-5343-40d4-82dc-cef427eba406",
   },
 };

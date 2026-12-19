@@ -236,7 +236,7 @@ Issue #544 のPR専用Worker Preview / D1自動化は[運用手順](tooling/ci/p
 
 ### production
 
-1. 既存の `yosan-flow-prod` の UUID が `scripts/cloudflare-databases.ts` の production 用 UUID と一致し、`yosan.sh4869221b.work` が Access で保護されていることを確認する
+1. 既存の `yosan-flow` の UUID が `scripts/cloudflare-databases.ts` の production 用 UUID と一致し、`yosan.sh4869221b.work` が Access で保護されていることを確認する
 2. `verify_history_and_fence_writers` が未適用なら、移行コマンドを実行する前に切り替え手順の適用前確認を完了する。[支出履歴の切り替え手順](tooling/database/day-entry-cutover.md)
 3. `pnpm run cf:migrate:production`
 4. `pnpm format:check && pnpm lint && pnpm check && pnpm test:unit && pnpm test:integration && pnpm build && pnpm test:e2e`

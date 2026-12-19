@@ -23,7 +23,7 @@ test.each([
     "yosan-flow-preview",
     "yosan-preview.sh4869221b.work",
   ],
-  ["production", "yosan-flow", "yosan-flow-prod", "yosan.sh4869221b.work"],
+  ["production", "yosan-flow", "yosan-flow", "yosan.sh4869221b.work"],
 ] as const)(
   "%s targets the intended Worker and D1",
   (mode, name, database, domain) => {
