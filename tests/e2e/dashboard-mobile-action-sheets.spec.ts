@@ -14,7 +14,7 @@ import {
 import { seedPeriod } from "./helpers/db";
 import {
   assertSelectedBoundary,
-  countConfirmations,
+  observeBoundaryWrites,
   gotoTarget,
   proposeBoundaryChange,
   seedBoundaryPair,
@@ -226,7 +226,7 @@ test("boundary confirmation cancellation returns to the open mobile settings she
     exact: true,
   });
 
-  const confirmations = countConfirmations(page);
+  const { writes, proposal } = observeBoundaryWrites(page);
   for (const dismissal of ["cancel", "Escape"] as const) {
     await proposeBoundaryChange(page);
     const cancel = confirmation.getByRole("button", {
@@ -246,7 +246,7 @@ test("boundary confirmation cancellation returns to the open mobile settings she
     );
     await expect(sheet.getByLabel("期間予算 (円)")).toBeEnabled();
   }
-  expect(confirmations()).toBe(0);
+  expect(writes).toEqual([proposal, proposal]);
   await assertSelectedBoundary(page);
   await sheet.getByRole("button", { name: "閉じる", exact: true }).click();
   await expect(sheet).toBeHidden();

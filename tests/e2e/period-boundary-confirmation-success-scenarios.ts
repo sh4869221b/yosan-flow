@@ -12,7 +12,7 @@ import {
   assertSelectedBoundary,
   assertUnchangedPair,
   assertUpdatedPair,
-  countConfirmations,
+  observeBoundaryWrites,
   gotoTarget,
   proposeBoundaryChange,
   readPeriodList,
@@ -28,7 +28,7 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await seedBoundaryPair(request);
   await gotoTarget(page);
-  const confirmations = countConfirmations(page);
+  const { writes, proposal, confirmation } = observeBoundaryWrites(page);
   await proposeBoundaryChange(page);
   const dialog = page.getByRole("alertdialog");
   const cancel = dialog.getByRole("button", { name: "キャンセル" });
@@ -105,12 +105,12 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   });
   await cancel.click();
   await expect(dialog).toHaveCount(0);
-  expect(confirmations()).toBe(0);
+  expect(writes).toEqual([proposal]);
   await assertSelectedBoundary(page);
   await proposeBoundaryChange(page);
   await confirm.click();
   await expect(dialog).toHaveCount(0);
-  expect(confirmations()).toBe(1);
+  expect(writes).toEqual([proposal, proposal, confirmation]);
   await assertSelectedBoundary(
     page,
     target.periodId,

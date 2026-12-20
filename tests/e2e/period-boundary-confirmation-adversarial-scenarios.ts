@@ -8,6 +8,7 @@ import {
 import { seedPeriod } from "./helpers/db";
 import {
   applyRange,
+  observeBoundaryWrites,
   proposeNextBoundary,
   assertExactDialog,
   assertSelectedBoundary,
@@ -177,6 +178,7 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
     }) => {
       await seedBoundaryPair(request, scenario.options);
       await gotoTarget(page);
+      const { writes, proposal } = observeBoundaryWrites(page);
       const responsePromise = page.waitForResponse(
         (response) =>
           response.request().method() === "PUT" &&
@@ -187,6 +189,7 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       expect(response.status()).toBe(400);
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expect(page.getByRole("alert")).toContainText(scenario.message);
+      expect(writes).toEqual([proposal]);
       await expect(
         page.getByText("期間: 2026-06-21 - 2026-07-20"),
       ).toBeVisible();
@@ -201,11 +204,7 @@ test("cancels and escapes a next-period proposal without confirming", async ({
   await seedBoundaryPair(request);
   await page.goto(`${getBaseUrl()}/?periodId=${successor.periodId}`);
   await waitForDashboardReady(page);
-  let confirmations = 0;
-  page.on("request", (outgoing) => {
-    if (outgoing.method() === "PUT" && outgoing.postDataJSON().confirmation)
-      confirmations++;
-  });
+  const { writes, proposal } = observeBoundaryWrites(page, successor.periodId);
   await applyRange(page, { startDate: "2026-07-20" });
   await page
     .getByRole("alertdialog")
@@ -216,7 +215,7 @@ test("cancels and escapes a next-period proposal without confirming", async ({
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  expect(confirmations).toBe(0);
+  expect(writes).toEqual([proposal, proposal]);
   await assertSelectedBoundary(page, successor.periodId);
 });
 

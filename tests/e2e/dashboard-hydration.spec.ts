@@ -8,7 +8,7 @@ import {
 import {
   assertExactDialog,
   assertSelectedBoundary,
-  countConfirmations,
+  observeBoundaryWrites,
   proposeBoundaryChange,
   seedBoundaryPair,
   target,
@@ -73,11 +73,11 @@ test("preserves a desktop settings disclosure opened before hydration", async ({
     await expect(settingsStart).toBeHidden();
     await settings.click();
     await expect(budget).toHaveValue("123456");
-    const confirmations = countConfirmations(page);
+    const { writes, proposal } = observeBoundaryWrites(page);
     await proposeBoundaryChange(page);
     await assertExactDialog(page);
     await expect(budget).toHaveValue("123456");
-    expect(confirmations()).toBe(0);
+    expect(writes).toEqual([proposal]);
     await assertSelectedBoundary(page);
   } finally {
     await dispose();

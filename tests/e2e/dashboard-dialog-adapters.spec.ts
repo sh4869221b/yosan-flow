@@ -7,7 +7,7 @@ import {
 import { getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
 import {
   assertSelectedBoundary,
-  countConfirmations,
+  observeBoundaryWrites,
   gotoTarget,
   proposeBoundaryChange,
   seedBoundaryPair,
@@ -185,7 +185,7 @@ test("routes focus and Escape only to the alert above a settings sheet", async (
   await page.setViewportSize({ width: 375, height: 812 });
   await seedBoundaryPair(request);
   await gotoTarget(page);
-  const confirmations = countConfirmations(page);
+  const { writes, proposal } = observeBoundaryWrites(page);
   await page
     .getByRole("button", { name: actions[0].title, exact: true })
     .click();
@@ -215,7 +215,7 @@ test("routes focus and Escape only to the alert above a settings sheet", async (
     target.endDate,
   );
   await expect(sheet.getByLabel("期間予算 (円)")).toHaveValue("130000");
-  expect(confirmations()).toBe(0);
+  expect(writes).toEqual([proposal]);
   await assertSelectedBoundary(page);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();

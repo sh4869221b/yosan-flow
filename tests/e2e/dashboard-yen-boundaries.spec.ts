@@ -106,10 +106,10 @@ for (const unavailable of [true, false]) {
         "PATCH",
       );
       const put = await holdResponse(page, periodUrl, "PUT");
-      const putSent: string[] = [];
+      const putSent: unknown[] = [];
       page.on("request", (req) => {
         if (req.method() === "PUT" && req.url() === periodUrl)
-          putSent.push(req.url());
+          putSent.push(req.postDataJSON());
       });
       const day = page.getByTestId("calendar-day-2028-02-01");
       await day.click();
@@ -144,6 +144,7 @@ for (const unavailable of [true, false]) {
       const saved = await put.arrived;
       try {
         expect(saved.status()).toBe(200);
+        expect(putSent).toEqual([{ budgetYen: 777 }]);
         await expect(day.getByTestId("used-2028-02-01")).toHaveText("111 円");
         await expect(page.getByTestId("budget-value")).toContainText("500");
       } finally {
