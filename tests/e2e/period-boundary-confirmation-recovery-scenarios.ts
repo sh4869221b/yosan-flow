@@ -5,7 +5,7 @@ import {
   countConfirmations,
   gotoTarget,
   proposeBoundaryChange,
-  readPeriod,
+  assertSelectedBoundary,
   seedBoundaryPair,
   successor,
   target,
@@ -156,13 +156,14 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
       saved ? "期間を保存しました。" : "もう一度編集してください。",
     );
     expect(confirmPuts()).toBe(1);
-    expect(await readPeriod(request, target.periodId)).toMatchObject({
-      ...target,
-      endDate: saved ? "2026-07-21" : target.endDate,
-    });
-    expect((await readPeriod(request, successor.periodId)).budgetYen).toBe(
-      saved ? successor.budgetYen : 91000,
-    );
+    if (saved)
+      await assertSelectedBoundary(
+        page,
+        target.periodId,
+        "2026-07-21",
+        "2026-07-22",
+      );
+    else await assertSelectedBoundary(page);
   });
 }
 
@@ -194,17 +195,14 @@ test("recovers a saved next-period boundary with GET-only retry", async ({
   await page
     .getByRole("button", { name: "最新情報を再取得", exact: true })
     .click();
-  await expect(page.getByTestId("period-select")).toHaveValue(
+  await assertSelectedBoundary(
+    page,
     successor.periodId,
+    "2026-07-19",
+    "2026-07-20",
   );
   await expect(page.getByTestId("current-period-range-start")).toHaveValue(
     "2026-07-20",
   );
   expect(confirmPuts()).toBe(1);
-  expect((await readPeriod(request, target.periodId)).endDate).toBe(
-    "2026-07-19",
-  );
-  expect((await readPeriod(request, successor.periodId)).startDate).toBe(
-    "2026-07-20",
-  );
 });

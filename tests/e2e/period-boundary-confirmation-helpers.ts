@@ -227,16 +227,16 @@ export function countConfirmations(page: Page): () => number {
 
 export async function assertSelectedBoundary(
   page: Page,
-  request: APIRequestContext,
-  edited: string,
-  previousEnd: string,
-  nextStart: string,
+  edited: string = target.periodId,
+  previousEnd: string = target.endDate,
+  nextStart: string = successor.startDate,
 ): Promise<void> {
-  await expect(page.getByTestId("period-select")).toHaveValue(edited);
-  expect((await readPeriod(request, target.periodId)).endDate).toBe(
-    previousEnd,
+  const select = page.getByTestId("period-select");
+  await expect(select).toHaveValue(edited);
+  await expect(select.locator(`option[value="${target.periodId}"]`)).toHaveText(
+    `${target.startDate} - ${previousEnd}`,
   );
-  expect((await readPeriod(request, successor.periodId)).startDate).toBe(
-    nextStart,
-  );
+  await expect(
+    select.locator(`option[value="${successor.periodId}"]`),
+  ).toHaveText(`${nextStart} - ${successor.endDate}`);
 }

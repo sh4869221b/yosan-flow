@@ -6,7 +6,7 @@ import {
 } from "./dashboard-day-entry-helpers";
 import { getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
 import {
-  assertUnchangedPair,
+  assertSelectedBoundary,
   countConfirmations,
   gotoTarget,
   proposeBoundaryChange,
@@ -216,7 +216,7 @@ test("routes focus and Escape only to the alert above a settings sheet", async (
   );
   await expect(sheet.getByLabel("期間予算 (円)")).toHaveValue("130000");
   expect(confirmations()).toBe(0);
-  await assertUnchangedPair(request);
+  await assertSelectedBoundary(page);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(

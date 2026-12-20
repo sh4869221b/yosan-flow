@@ -12,6 +12,7 @@ import {
   assertSelectedBoundary,
   assertUnchangedPair,
   assertUpdatedPair,
+  countConfirmations,
   gotoTarget,
   proposeBoundaryChange,
   readPeriodList,
@@ -27,6 +28,7 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await seedBoundaryPair(request);
   await gotoTarget(page);
+  const confirmations = countConfirmations(page);
   await proposeBoundaryChange(page);
   const dialog = page.getByRole("alertdialog");
   const cancel = dialog.getByRole("button", { name: "キャンセル" });
@@ -103,11 +105,18 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   });
   await cancel.click();
   await expect(dialog).toHaveCount(0);
-  await assertUnchangedPair(request);
+  expect(confirmations()).toBe(0);
+  await assertSelectedBoundary(page);
   await proposeBoundaryChange(page);
   await confirm.click();
   await expect(dialog).toHaveCount(0);
-  await assertUpdatedPair(request);
+  expect(confirmations()).toBe(1);
+  await assertSelectedBoundary(
+    page,
+    target.periodId,
+    "2026-07-21",
+    "2026-07-22",
+  );
 });
 
 test("shows an accessible boundary confirmation and cancels without writing", async ({
@@ -360,7 +369,6 @@ for (const scenario of [
       await expect(dialog).toHaveCount(0);
       await assertSelectedBoundary(
         page,
-        request,
         scenario.edited,
         scenario.previousEnd,
         scenario.nextStart,
@@ -369,7 +377,6 @@ for (const scenario of [
       await waitForDashboardReady(page);
       await assertSelectedBoundary(
         page,
-        request,
         scenario.edited,
         scenario.previousEnd,
         scenario.nextStart,

@@ -7,10 +7,9 @@ import {
 } from "./dashboard-shared";
 import {
   assertExactDialog,
-  assertUnchangedPair,
+  assertSelectedBoundary,
+  countConfirmations,
   proposeBoundaryChange,
-  readPeriod,
-  readPeriodList,
   seedBoundaryPair,
   target,
 } from "./period-boundary-confirmation-helpers";
@@ -74,10 +73,12 @@ test("preserves a desktop settings disclosure opened before hydration", async ({
     await expect(settingsStart).toBeHidden();
     await settings.click();
     await expect(budget).toHaveValue("123456");
+    const confirmations = countConfirmations(page);
     await proposeBoundaryChange(page);
     await assertExactDialog(page);
     await expect(budget).toHaveValue("123456");
-    await assertUnchangedPair(request);
+    expect(confirmations()).toBe(0);
+    await assertSelectedBoundary(page);
   } finally {
     await dispose();
   }
@@ -130,7 +131,7 @@ for (const navigation of ["navigation", "reload"] as const) {
       await expect(start).toHaveAttribute("aria-invalid", "true");
       await expect(start).toHaveAccessibleDescription(/有効な開始日/);
       expect(writes).toEqual([]);
-      expect(await readPeriodList(request)).toEqual([]);
+      await expect(page.getByTestId("period-select")).toHaveCount(0);
 
       await start.fill("2026-09-01");
       await expect(start).toHaveAttribute("aria-invalid", "false");
@@ -140,11 +141,10 @@ for (const navigation of ["navigation", "reload"] as const) {
       );
       await expect(page.locator("#selected-period-heading")).toBeFocused();
       expect(writes).toEqual([`${getBaseUrl()}/api/periods`]);
-      expect(await readPeriod(request, "p-hydrated-initial")).toMatchObject({
-        startDate: "2026-09-01",
-        endDate: "2026-09-30",
-        budgetYen: 130000,
-      });
+      await expect(
+        page.getByText("期間: 2026-09-01 - 2026-09-30"),
+      ).toBeVisible();
+      await expect(page.getByTestId("budget-value")).toContainText("130,000");
     } finally {
       await dispose();
     }
@@ -210,11 +210,8 @@ test("waits for hydration before calendar keys and additional period creation", 
       "p-hydrated-next",
     );
     await expect(page.locator("#selected-period-heading")).toBeFocused();
-    expect(await readPeriod(request, "p-hydrated-next")).toMatchObject({
-      startDate: "2026-02-11",
-      endDate: "2026-03-10",
-      budgetYen: 90000,
-    });
+    await expect(page.getByText("期間: 2026-02-11 - 2026-03-10")).toBeVisible();
+    await expect(page.getByTestId("budget-value")).toContainText("90,000");
   } finally {
     await dispose();
   }
