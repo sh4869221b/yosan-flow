@@ -284,16 +284,6 @@ test("shows total negative adjustment on desktop and hides it when on track", as
   const endDate = addDays(today, 26);
   const periodId = "p-adjustment-total";
   const budgetYen = 120000;
-  const periodLengthDays = 30;
-  const daysFromToday = 27;
-  const priorSpendingYen = 21800;
-  const baseDailyYen = Math.floor(budgetYen / periodLengthDays);
-  const expectedRemainingAtBasePaceYen = baseDailyYen * daysFromToday;
-  const remainingAtTodayStartYen = budgetYen - priorSpendingYen;
-  const totalAdjustmentYen =
-    expectedRemainingAtBasePaceYen - remainingAtTodayStartYen;
-  const dailyAdjustmentYen = Math.ceil(totalAdjustmentYen / daysFromToday);
-
   await seedPeriod(request, getBaseUrl(), {
     periodId,
     startDate,
@@ -311,10 +301,10 @@ test("shows total negative adjustment on desktop and hides it when on track", as
     "マイナス調整",
   );
   await expect(page.getByTestId("today-food-adjustment")).toContainText(
-    `-${dailyAdjustmentYen.toLocaleString("ja-JP")} 円`,
+    "-363 円",
   );
   await expect(page.getByTestId("total-negative-adjustment")).toContainText(
-    `-${totalAdjustmentYen.toLocaleString("ja-JP")} 円`,
+    "-9,800 円",
   );
   await expect(page.getByTestId("total-negative-adjustment")).toHaveCSS(
     "color",

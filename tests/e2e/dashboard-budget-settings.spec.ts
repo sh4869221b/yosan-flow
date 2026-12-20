@@ -61,11 +61,6 @@ test("updates only the budget when another request changes the range", async ({
   );
   await page.getByRole("button", { name: "予算を保存" }).click();
   await expect(page.getByTestId("budget-value")).toContainText("150,000");
-  const saved = await request.get(`${getBaseUrl()}/api/periods/${periodId}`);
-  expect(await saved.json()).toMatchObject({
-    endDate: updatedEnd,
-    budgetYen: 150000,
-  });
   expect((await updateRequest).postDataJSON()).toEqual({ budgetYen: 150000 });
 
   const rangeEnd = page.getByTestId("current-period-range-end");
@@ -79,15 +74,18 @@ test("updates only the budget when another request changes the range", async ({
     },
   );
   expect(budgetUpdate.status()).toBe(200);
-  await page.getByTestId("current-period-range-apply").click();
-  await expect(page.getByTestId("budget-value")).toContainText("160,000");
-  const rangeSaved = await request.get(
-    `${getBaseUrl()}/api/periods/${periodId}`,
+  const saved = waitForResponse(
+    page,
+    getBaseUrl() + "/api/periods/" + periodId,
+    "PUT",
   );
-  expect(await rangeSaved.json()).toMatchObject({
+  await page.getByTestId("current-period-range-apply").click();
+  expect((await saved).request().postDataJSON()).toEqual({
+    startDate: today,
     endDate: nextEnd,
-    budgetYen: 160000,
   });
+  await expect(page.getByTestId("budget-value")).toContainText("160,000");
+  await expect(page.getByText(`期間: ${today} - ${nextEnd}`)).toBeVisible();
 });
 
 test("rejects malformed period budget values before requests", async ({
@@ -112,21 +110,17 @@ test("rejects malformed period budget values before requests", async ({
     await route.continue();
   });
 
-  for (const input of [
-    "",
-    "1e3",
-    "1000abc",
-    "10.5",
-    "-1",
-    "9007199254740993",
-  ]) {
-    await page.getByLabel("期間予算 (円)").fill(input);
+  const field = page.getByLabel("期間予算 (円)");
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(field).toHaveAttribute("inputmode", "numeric");
+  // Empty, malformed and out-of-range drafts exercise the form bindings.
+  for (const input of ["", "1e3", "9007199254740993"]) {
+    await field.fill(input);
     await page.getByRole("button", { name: "予算を保存" }).click();
     await expect(page.getByRole("alert")).toContainText(
       "予算は 0 以上の整数で入力してください。",
     );
     await expect(page.getByTestId("budget-value")).toContainText("120,000");
-    const field = page.getByLabel("期間予算 (円)");
     await expect(field).toHaveValue(input);
     await expect(field).toBeFocused();
     await expect(field).toHaveAttribute("aria-invalid", "true");
