@@ -183,13 +183,13 @@ threshold changes, analyzer upgrades, or bulk baseline refresh are included.
 
 ### Test boundary cleanup (2026-12-20)
 
-Compared with `d4d9c2d`, moving the linked-period persistence assertions to
-the built Worker resolves two reviewed test findings under Fallow 3.58.0.
-The repeated pair reads in `period-boundary-confirmation-adversarial-scenarios.ts`
-no longer form clone `dup:04d44436:2` (six groups to five). The GET-recovery
-callback in `period-boundary-confirmation-recovery-scenarios.ts` drops below
-the moderate CRAP threshold (51 health findings to 50). Only those stale
-identities were removed. No new findings, exclusions or threshold changes.
+Fallow 3.58.0 reports four clone groups, down from six at `d4d9c2d`.
+Moving the repeated pair reads to the built Worker and observing the
+browser's writes in `period-boundary-confirmation-adversarial-scenarios.ts`
+resolved `dup:04d44436:2` and `dup:59ed6270:2`. The GET-recovery callback
+in `period-boundary-confirmation-recovery-scenarios.ts` dropped below the
+moderate CRAP threshold (51 health findings to 50). Only these three stale
+identities were removed. There are no new exclusions or threshold changes.
 
 ### Wrapper and test cleanup
 
