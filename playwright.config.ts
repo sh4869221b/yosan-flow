@@ -29,7 +29,11 @@ export default defineConfig({
   use: {
     // Motion and responsive sheet tests explicitly exercise animated surfaces.
     reducedMotion: "reduce",
-    trace: "retain-on-failure",
+    // Keep DOM snapshots and network history on CI. Local runs also capture the filmstrip.
+    trace:
+      process.env.GITHUB_ACTIONS === "true"
+        ? { mode: "retain-on-failure", screenshots: false }
+        : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: {
