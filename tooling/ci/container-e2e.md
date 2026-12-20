@@ -12,10 +12,17 @@ Playwright の解決版は `pnpm-lock.yaml` が正です。通常開発の手順
 
 ```bash
 pnpm test:e2e
-pnpm test:e2e --shard=1/2
-pnpm test:e2e --shard=2/2
+bash scripts/e2e-shard.sh 1
+bash scripts/e2e-shard.sh 2
 pnpm test:e2e --grep 'budget'
 ```
+
+CI と手動 E2E は `scripts/e2e-shard.sh` から同じコンテナーを起動します。
+ファイル別の実測時間で第2グループを決め、同じ正規表現を第2グループには
+`--grep`、第1グループには `--grep-invert` で渡します。リストにない新規・改名後の
+ファイルも第1グループに入ります。配分を更新する際は、両方の実行結果が重複なく
+`pnpm test:e2e` の全テストを網羅することを確認してください。
+`pnpm test:e2e --shard=1/2` などは Playwright 標準の分割を引き続き使えます。
 
 ローカルでは、Docker の代わりに rootless Podman を選べます。
 

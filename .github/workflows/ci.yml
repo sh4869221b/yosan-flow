@@ -264,7 +264,7 @@ jobs:
           key: e2e-font-v1-${{ hashFiles('tooling/ci/container/font.json') }}
 
       - name: E2E tests in fixed container
-        run: bash scripts/e2e-container.sh --shard=${{ env.E2E_SHARD }}/2
+        run: bash scripts/e2e-shard.sh ${{ env.E2E_SHARD }}
 
       - name: Upload E2E diagnostics
         if: ${{ failure() }}

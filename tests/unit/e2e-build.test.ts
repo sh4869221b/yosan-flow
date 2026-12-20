@@ -185,7 +185,10 @@ describe("E2E setup workflow contract", () => {
     "runs smoke, guarded build and tests in the same container in %s",
     (workflow) => {
       const text = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
-      expect(text).toMatch(/run: bash scripts\/e2e-container.sh --shard=.+\/2/);
+      const shard = workflow === "ci" ? "env.E2E_SHARD" : "matrix.shard";
+      expect(text).toContain(
+        "run: bash scripts/e2e-shard.sh ${{ " + shard + " }}",
+      );
       expect(text).toContain("persist-credentials: false");
       expect(text).not.toMatch(
         /nix-e2e|Cache E2E image|comparison-cache|continue-on-error/,
@@ -208,6 +211,24 @@ describe("E2E setup workflow contract", () => {
       );
     },
   );
+
+  it("gives the container complementary filters that include new and renamed specs", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "e2e-shard-"));
+    directories.push(cwd);
+    mkdirSync(join(cwd, "scripts"));
+    writeFileSync(join(cwd, "scripts/e2e-container.sh"), `printf '%s\\n' "$@"`);
+    const run = (shard: string) =>
+      spawnSync("bash", [resolve("scripts/e2e-shard.sh"), shard], {
+        cwd,
+        encoding: "utf8",
+      });
+    const [option, pattern] = run("2").stdout.trimEnd().split("\n");
+    expect(option).toBe("--grep");
+    expect(run("1").stdout).toBe(`--grep-invert\n${pattern}\n`);
+    expect(" dashboard.spec.ts creates period").toMatch(new RegExp(pattern));
+    expect(" renamed.spec.ts new test").not.toMatch(new RegExp(pattern));
+    expect(run("3").status).not.toBe(0);
+  });
 
   it("keeps local builds, isolated D1 and single-worker CI runs with no focused tests", () => {
     const config = resolve("playwright.config.ts");
