@@ -12,6 +12,7 @@ import {
   createSummary,
   jsonResponse,
 } from "./day-entry-controller-test-fixtures";
+import { createController } from "./period-controller-confirmation-fixture";
 import {
   captureClientEffects,
   settled,
@@ -28,6 +29,29 @@ const executions = captureClientEffects();
 afterEach(() => vi.restoreAllMocks());
 
 describe("client yen input boundary", () => {
+  it.each(["", "1e3", "1000abc", "10.5", "-1", "9007199254740993"])(
+    "keeps invalid budget %j editable without sending a request",
+    async (input) => {
+      const controller = createController();
+      const send = vi.fn(async () => jsonResponse({}, 400));
+      vi.stubGlobal("fetch", send);
+      const original = controller.summary;
+      controller.budget.draft = input;
+      controller.saveBudget();
+      await settled(Promise.all(executions));
+      expect(send).not.toHaveBeenCalled();
+      expect(controller.budget.draft).toBe(input);
+      expect(controller.budget.validationError).toBe(
+        "予算は 0 以上の整数で入力してください。",
+      );
+      expect(controller.budget.saving).toBe(false);
+      expect(controller.summary).toBe(original);
+      expect(controller.summary?.budgetYen).toBe(10_000);
+      controller.budget.draft = "130000";
+      expect(controller.budget.validationError).toBeNull();
+    },
+  );
+
   it("checks the exact delta in each operation mode", () => {
     const max = Number.MAX_SAFE_INTEGER;
     const summary = createSummary(max - 5, 5);

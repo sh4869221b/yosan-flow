@@ -41,6 +41,26 @@ function setup() {
 const date = "2026-07-12";
 
 describe("day entry controller drafts", () => {
+  it.each(["", "1e3", "1000abc", "-1", "1.5", "9007199254740993"])(
+    "invalidates a previous numeric draft when replaced by %j",
+    (input) => {
+      const { controller, fetchMock } = setup();
+      controller.openDayEntry({ date });
+      controller.modalInputYen = "800";
+      controller.modalMemo = "未送信";
+      expect(controller.modalPreviewAfterYen).toBe(800);
+      controller.modalInputYen = input;
+      expect(controller.modalInputValue).toBeNull();
+      expect(controller.modalInputYen).toBe(input);
+      expect(controller.modalPreviewAfterYen).toBe(0);
+      expect(controller.selectedRow?.usedYen).toBe(0);
+      expect(controller.modalMemo).toBe("未送信");
+      controller.modalInputYen = "1200";
+      expect(controller.modalInputValue).toBe(1200);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
   it("restores cancelled drafts and isolates dates and periods", () => {
     const { controller: c, select } = setup();
     c.openDayEntry({ date });
