@@ -29,21 +29,21 @@ At that revision, number the entries from `pnpm exec playwright test --list`
 starting at P001, excluding the heading and total. The numbers identify this
 review only. Test discovery and sharding use the normal Playwright configuration.
 
-| Original case and assertion lines                                                | New detector                                                                                                                              | Browser check retained                                                                                                         |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| P006, 65/87                                                                      | [Independent PUT fields](../../tests/worker/period-persistence.test.ts)                                                                   | Actual budget-only and range-only bodies, reconciled display                                                                   |
-| P007, 115–139                                                                    | [Budget submissions](../../tests/unit/client-input-validation-boundary.test.ts)                                                           | Empty, malformed and unsafe drafts, alert association, focus, correction and no PUT                                            |
-| P044, 75–84 and P048, 32–43                                                      | [Raw yen inputs](../../tests/unit/client-yen-input.test.ts) and [draft replacement](../../tests/unit/day-entry-controller-drafts.test.ts) | Actual text controls, empty/unsafe values, no invalid PATCH or add, memo and focus. P045 and P082 also exercise exponent input |
-| P051, 211 and P161, 57–60                                                        | [History, totals and receipts](../../tests/worker/day-entry.test.ts)                                                                      | Lost response, fallback key reuse, one browser write on navigation, no-store and restored amount                               |
-| P090–P092, 133/143/213                                                           | [Invalid and corrected creation](../../tests/worker/period-persistence.test.ts)                                                           | No write before correction, navigation/reload hydration, selected ID, dates, budget and focus                                  |
-| P075, P089, P100, P108–P114, P121, P134–P135, shared helpers 181–204 and 235–241 | [Proposal, confirmation and replay](../../tests/worker/period-boundary.test.ts)                                                           | Cancel/Escape, confirmation traffic, both date labels, reload, mobile and desktop. P109 and P110 retain the API evidence files |
-| P115, 50 and P122, 284/287                                                       | [Intervening changes on either side](../../tests/worker/period-boundary.test.ts)                                                          | HTTP status, re-edit, feedback, focus, current selection and P115 stale-state evidence                                         |
-| P117–P118, 128/131/162/171                                                       | [Independent neighbors](../../tests/worker/period-persistence.test.ts)                                                                    | No confirmation dialog and the actual displayed dates                                                                          |
-| P119–P120, 205/212/213                                                           | [Rejected pair and all four tables](../../tests/worker/period-boundary.test.ts)                                                           | Both rejection messages, 400 from the UI request and unchanged visible range                                                   |
-| P124–P127, 159/163/204/207                                                       | [Committed and conflicting pairs](../../tests/worker/period-boundary.test.ts)                                                             | Single confirmation, GET-only recovery, dirty drafts, selection and focus                                                      |
-| P177–P178, 145/155                                                               | [Committed budget with and without summary](../../tests/worker/day-entry.test.ts)                                                         | Held PATCH and PUT, updated day, fallback, alert and reload with an isolated legacy fixture                                    |
-| P186, 287–295/313/316                                                            | [Exact yen allocation](../../tests/unit/period-summary-dashboard.test.ts)                                                                 | Fixed formatted values, color and hidden state. P187 retains mobile presentation                                               |
-| P191, 84–98                                                                      | [CSRF, token and reset state](../../tests/worker/reset.test.ts)                                                                           | No page interaction. The browser suite still resets and verifies its own database                                              |
+| Original case and assertion lines                                                     | New detector                                                                                                                              | Browser check retained                                                                                                         |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| P006, 65/87                                                                           | [Independent PUT fields](../../tests/worker/period-persistence.test.ts)                                                                   | Actual budget-only and range-only bodies, reconciled display                                                                   |
+| P007, 115–139                                                                         | [Budget submissions](../../tests/unit/client-input-validation-boundary.test.ts)                                                           | Empty, malformed and unsafe drafts, alert association, focus, correction and no PUT                                            |
+| P044, 75–84 and P048, 32–43                                                           | [Raw yen inputs](../../tests/unit/client-yen-input.test.ts) and [draft replacement](../../tests/unit/day-entry-controller-drafts.test.ts) | Actual text controls, empty/unsafe values, no invalid PATCH or add, memo and focus. P045 and P082 also exercise exponent input |
+| P051, 211 and P161, 57–60                                                             | [History, totals and receipts](../../tests/worker/day-entry.test.ts)                                                                      | Lost response, fallback key reuse, one browser write on navigation, no-store and restored amount                               |
+| P090–P092, 133/143/213                                                                | [Invalid and corrected creation](../../tests/worker/period-persistence.test.ts)                                                           | No write before correction, navigation/reload hydration, selected ID, dates, budget and focus                                  |
+| P075 (218), P089, P100, P108–P114, P121 (245), P134–P135, helpers 181–204 and 235–241 | [Proposal, confirmation and replay](../../tests/worker/period-boundary.test.ts)                                                           | Cancel/Escape, confirmation traffic, both date labels, reload, mobile and desktop. P109 and P110 retain the API evidence files |
+| P115, 50 and P122, 284/287                                                            | [Intervening changes on either side](../../tests/worker/period-boundary.test.ts)                                                          | HTTP status, re-edit, feedback, focus, current selection and P115 stale-state evidence                                         |
+| P117–P118, 128/131/162/171                                                            | [Independent neighbors](../../tests/worker/period-persistence.test.ts)                                                                    | No confirmation dialog and the actual displayed dates                                                                          |
+| P119–P120, 205/212/213                                                                | [Rejected pair and all four tables](../../tests/worker/period-boundary.test.ts)                                                           | Both rejection messages, one range request, 400 from the UI request and unchanged visible range                                |
+| P124–P127, 158–163/203–207                                                            | [Committed and conflicting pairs](../../tests/worker/period-boundary.test.ts)                                                             | Proposal fields and confirmation target, no writes during GET recovery, dirty drafts, selection and focus                      |
+| P177–P178, 145/155                                                                    | [Committed budget with and without summary](../../tests/worker/day-entry.test.ts)                                                         | Held PATCH and PUT, exact 777 yen payload, updated day, fallback, alert and reload with an isolated legacy fixture             |
+| P186, 287–295/313/316                                                                 | [Exact yen allocation](../../tests/unit/period-summary-dashboard.test.ts)                                                                 | Fixed formatted values, color and hidden state. P187 retains mobile presentation                                               |
+| P191, 84–98                                                                           | [CSRF, token and reset state](../../tests/worker/reset.test.ts)                                                                           | No page interaction. The browser suite still resets and verifies its own database                                              |
 
 The rule suite also covers the numeric outcomes behind P024, P182–P183 and
 P187–P188. Worker checks cover the readback behind P044, P046–P047 and P185,
@@ -54,9 +54,9 @@ receipts. Keep these UI scenarios for their visible effects.
 
 At the pinned revision, an audit of the TypeScript syntax and Playwright
 reporter steps located 1,621 matcher expressions across 201 cases. All were
-observed. Of those, 1,585 remain as written, including shared helpers called
-from fewer cases. The table above accounts for the other 36 and the reduced
-input loops. The new suite also has 28 new or rewritten UI expressions.
+observed. Of those, 1,581 remain as written, including shared helpers called
+from fewer cases. The table above accounts for the other 40 and the reduced
+input loops. The new suite also has 34 new or rewritten UI expressions.
 All 200 retained Playwright IDs passed. Counts describe this review only.
 
 To check detection in a disposable checkout, change one condition at a time,
@@ -67,6 +67,13 @@ today’s spending in the pace too early, accepting a stale confirmation,
 writing a second history on retry, returning an incorrect status or omitting
 a null summary, and leaving a receipt after reset. Each produced an assertion
 failure. The restored suites passed.
+
+Changing only the visible labels left a gap in an early revision. In a local
+copy, an extra budget PUT after dismissal or recovery left the displayed
+range intact. In another case an unavailable summary hid the wrong submitted
+amount. The original readbacks caught these eight cases (P075, P119–P121,
+P124–P126 and P177). Their replacements now check the browser's mutation
+sequence or exact budget body. Retain these checks alongside the D1 contracts.
 
 ## Complete baseline index
 
