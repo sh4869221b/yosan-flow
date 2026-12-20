@@ -33,7 +33,7 @@ review only. Test discovery and sharding use the normal Playwright configuration
 | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | P006, 65/87                                                                      | [Independent PUT fields](../../tests/worker/period-persistence.test.ts)                                                                   | Actual budget-only and range-only bodies, reconciled display                                                                   |
 | P007, 115–139                                                                    | [Budget submissions](../../tests/unit/client-input-validation-boundary.test.ts)                                                           | Empty, malformed and unsafe drafts, alert association, focus, correction and no PUT                                            |
-| P044, 75–84 and P048, 32–43                                                      | [Raw yen inputs](../../tests/unit/client-yen-input.test.ts) and [draft replacement](../../tests/unit/day-entry-controller-drafts.test.ts) | Actual text controls, empty/unsafe values, no invalid PATCH or add, memo and focus. P045 and P088 also exercise exponent input |
+| P044, 75–84 and P048, 32–43                                                      | [Raw yen inputs](../../tests/unit/client-yen-input.test.ts) and [draft replacement](../../tests/unit/day-entry-controller-drafts.test.ts) | Actual text controls, empty/unsafe values, no invalid PATCH or add, memo and focus. P045 and P082 also exercise exponent input |
 | P051, 211 and P161, 57–60                                                        | [History, totals and receipts](../../tests/worker/day-entry.test.ts)                                                                      | Lost response, fallback key reuse, one browser write on navigation, no-store and restored amount                               |
 | P090–P092, 133/143/213                                                           | [Invalid and corrected creation](../../tests/worker/period-persistence.test.ts)                                                           | No write before correction, navigation/reload hydration, selected ID, dates, budget and focus                                  |
 | P075, P089, P100, P108–P114, P121, P134–P135, shared helpers 181–204 and 235–241 | [Proposal, confirmation and replay](../../tests/worker/period-boundary.test.ts)                                                           | Cancel/Escape, confirmation traffic, both date labels, reload, mobile and desktop. P109 and P110 retain the API evidence files |
@@ -49,6 +49,24 @@ The rule suite also covers the numeric outcomes behind P024, P182–P183 and
 P187–P188. Worker checks cover the readback behind P044, P046–P047 and P185,
 competing confirmations, rejection of another database's save key, and retry
 receipts. Keep these UI scenarios for their visible effects.
+
+## Checks behind this split
+
+At the pinned revision, an audit of the TypeScript syntax and Playwright
+reporter steps located 1,621 matcher expressions across 201 cases. All were
+observed. Of those, 1,585 remain as written, including shared helpers called
+from fewer cases. The table above accounts for the other 36 and the reduced
+input loops. The new suite also has 28 new or rewritten UI expressions.
+All 200 retained Playwright IDs passed. Counts describe this review only.
+
+To check detection in a disposable checkout, change one condition at a time,
+run the affected tests, restore the condition and rerun. Rebuild the Worker
+and its single-module bundle after every server change. Examples verified
+locally include accepting `1e3`, losing the daily rounding remainder, including
+today’s spending in the pace too early, accepting a stale confirmation,
+writing a second history on retry, returning an incorrect status or omitting
+a null summary, and leaving a receipt after reset. Each produced an assertion
+failure. The restored suites passed.
 
 ## Complete baseline index
 
