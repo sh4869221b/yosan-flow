@@ -185,7 +185,14 @@ describe("E2E setup workflow contract", () => {
     "runs smoke, guarded build and tests in the same container in %s",
     (workflow) => {
       const text = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
-      expect(text).toMatch(/run: bash scripts\/e2e-container.sh --shard=.+\/2/);
+      const shard = workflow === "ci" ? "env.E2E_SHARD" : "matrix.shard";
+      expect(text).toContain(
+        "run: bash scripts/e2e-shard.sh ${{ " + shard + " }}",
+      );
+      const split = readFileSync("scripts/e2e-shard.sh", "utf8");
+      expect(split).toContain(
+        'exec bash scripts/e2e-container.sh "$filter" "$pattern"',
+      );
       expect(text).toContain("persist-credentials: false");
       expect(text).not.toMatch(
         /nix-e2e|Cache E2E image|comparison-cache|continue-on-error/,
