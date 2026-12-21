@@ -117,11 +117,6 @@
         "count": 1
       }
     },
-    "tests/e2e/period-boundary-confirmation-recovery-scenarios.ts": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "tests/integration/helpers/daily-operation-history-mutations.test.ts": {
       "crap_moderate": {
         "count": 1
@@ -335,11 +330,6 @@
     },
     "tests/e2e/period-boundary-confirmation-helpers.ts\u0000parsePublicPeriod": {
       "crap_high": {
-        "count": 1
-      }
-    },
-    "tests/e2e/period-boundary-confirmation-recovery-scenarios.ts\u0000<arrow>": {
-      "crap_moderate": {
         "count": 1
       }
     },

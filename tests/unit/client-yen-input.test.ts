@@ -17,9 +17,11 @@ describe("parseNonNegativeIntegerYenInput", () => {
     " ",
     "1e3",
     "1000abc",
+    "1.5",
     "10.5",
     "-1",
     "+1",
+    "9007199254740992",
     "9007199254740993",
     "1".repeat(309),
   ])("rejects malformed yen input %s", (input) => {

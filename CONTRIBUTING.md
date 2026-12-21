@@ -508,8 +508,17 @@ pnpm db:verify
 pnpm test:unit
 pnpm test:integration
 pnpm build
+pnpm run build:pr-preview
+node --test tooling/pr-preview/bundle.test.mjs
+node --test tooling/dot-expense/*.test.mjs
+node --test tests/worker/*.test.ts
 pnpm test:e2e
 ```
+
+The [test boundary map](tooling/ci/test-boundaries.md) explains which failures
+need a browser, a real Worker or a rule test. The Build job exercises the local
+bundle in workerd with fresh D1 bindings. Rebuild both outputs after changing
+the application. These commands do not deploy a Worker.
 
 Required CI gate policy:
 

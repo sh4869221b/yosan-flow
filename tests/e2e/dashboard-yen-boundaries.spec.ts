@@ -66,6 +66,8 @@ for (const unavailable of [true, false]) {
     // A separate local runtime supplies rows that the current public API cannot
     // create. The normal Playwright database is isolated from this fixture.
     const harness = createTestServer({
+      remoteBindings: false,
+      containers: false,
       workers: [{ projectDir: "." }],
     });
     try {
@@ -104,10 +106,10 @@ for (const unavailable of [true, false]) {
         "PATCH",
       );
       const put = await holdResponse(page, periodUrl, "PUT");
-      const putSent: string[] = [];
+      const putSent: unknown[] = [];
       page.on("request", (req) => {
         if (req.method() === "PUT" && req.url() === periodUrl)
-          putSent.push(req.url());
+          putSent.push(req.postDataJSON());
       });
       const day = page.getByTestId("calendar-day-2028-02-01");
       await day.click();
@@ -142,22 +144,12 @@ for (const unavailable of [true, false]) {
       const saved = await put.arrived;
       try {
         expect(saved.status()).toBe(200);
-        expect(await saved.json()).toMatchObject(
-          unavailable
-            ? { period: { budgetYen: 777 }, summary: null }
-            : { budgetYen: 777 },
-        );
+        expect(putSent).toEqual([{ budgetYen: 777 }]);
         await expect(day.getByTestId("used-2028-02-01")).toHaveText("111 円");
         await expect(page.getByTestId("budget-value")).toContainText("500");
       } finally {
         put.release();
       }
-      expect(
-        await db
-          .prepare("SELECT budget_yen FROM budget_periods WHERE id = ?")
-          .bind(legacy)
-          .first("budget_yen"),
-      ).toBe(777);
       if (!unavailable) {
         await expect(page.getByTestId("budget-value")).toContainText("777");
         await expect(day.getByTestId("used-2028-02-01")).toHaveText("111 円");

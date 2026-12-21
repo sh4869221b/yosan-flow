@@ -29,6 +29,11 @@ test.describe("history restoration without back-forward cache", () => {
   }) => {
     const { periodId, todayDate } = await seedCurrentPeriod(request);
     const summaryUrl = `${getBaseUrl()}/api/periods/${periodId}`;
+    const writes: string[] = [];
+    page.on("request", (outgoing) => {
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(outgoing.method()))
+        writes.push(outgoing.method() + " " + outgoing.url());
+    });
     const response = await page.goto(`${getBaseUrl()}/?periodId=${periodId}`);
     expect(response?.headers()["cache-control"]).toBe("no-store");
     const history = waitForResponse(
@@ -53,13 +58,9 @@ test.describe("history restoration without back-forward cache", () => {
     await page.goBack();
     await waitForDashboardReady(page);
     await expect(page.getByTestId(`used-${todayDate}`)).toHaveText("2000 円");
-    const persisted = await request.get(summaryUrl);
-    expect(persisted.ok()).toBe(true);
-    expect((await persisted.json()).dailyRows).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ date: todayDate, usedYen: 2000 }),
-      ]),
-    );
+    expect(writes).toEqual([
+      "POST " + summaryUrl + "/days/" + todayDate + "/add",
+    ]);
   });
 });
 

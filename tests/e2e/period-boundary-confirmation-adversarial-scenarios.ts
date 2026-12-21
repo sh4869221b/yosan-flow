@@ -8,9 +8,10 @@ import {
 import { seedPeriod } from "./helpers/db";
 import {
   applyRange,
+  observeBoundaryWrites,
   proposeNextBoundary,
   assertExactDialog,
-  assertUnchangedPair,
+  assertSelectedBoundary,
   gotoTarget,
   proposeBoundaryChange,
   readPeriod,
@@ -47,12 +48,6 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       .click();
     const conflict = await conflictResponse;
     expect(conflict.status()).toBe(409);
-    expect(await conflict.json()).toEqual({
-      error: {
-        code: "PERIOD_UPDATE_CONFLICT",
-        message: "確認後に予算期間が変更されたため、もう一度操作してください。",
-      },
-    });
     await expect(page.locator("#range-confirmation-feedback")).toContainText(
       "もう一度編集してください。",
     );
@@ -125,12 +120,7 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
     await applyRange(page, { endDate: "2026-07-19" });
     expect((await response).status()).toBe(200);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    expect((await readPeriod(request, target.periodId)).endDate).toBe(
-      "2026-07-19",
-    );
-    expect((await readPeriod(request, successor.periodId)).startDate).toBe(
-      successor.startDate,
-    );
+    await assertSelectedBoundary(page, target.periodId, "2026-07-19");
   });
 
   test("keeps budget-only, non-overlap extension, and no-successor updates off the dialog", async ({
@@ -159,31 +149,25 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
     await gotoTarget(page);
     await applyRange(page, { endDate: "2026-07-19" });
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    expect((await readPeriod(request, target.periodId)).endDate).toBe(
-      "2026-07-19",
-    );
+    await expect(page.getByText("期間: 2026-06-21 - 2026-07-19")).toBeVisible();
 
     await resetTestData(request);
     await seedPeriod(request, getBaseUrl(), target);
     await gotoTarget(page);
     await applyRange(page, { endDate: "2026-07-21" });
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    expect((await readPeriod(request, target.periodId)).endDate).toBe(
-      "2026-07-21",
-    );
+    await expect(page.getByText("期間: 2026-06-21 - 2026-07-21")).toBeVisible();
   });
 
   for (const scenario of [
     {
       name: "invalid derived successor range",
       options: { successorEndDate: "2026-07-21" },
-      code: "INVALID_PERIOD_RANGE",
       message: "開始日と終了日の範囲が不正です。",
     },
     {
       name: "displaced successor daily data",
       options: { successorDailyYen: 500 },
-      code: "PERIOD_HAS_OUT_OF_RANGE_ENTRIES",
       message:
         "期間外に出る日次データが存在するため、この変更は適用できません。",
     },
@@ -194,6 +178,7 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
     }) => {
       await seedBoundaryPair(request, scenario.options);
       await gotoTarget(page);
+      const { writes, proposal } = observeBoundaryWrites(page);
       const responsePromise = page.waitForResponse(
         (response) =>
           response.request().method() === "PUT" &&
@@ -202,20 +187,12 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       await proposeBoundaryChange(page);
       const response = await responsePromise;
       expect(response.status()).toBe(400);
-      expect(await response.json()).toEqual({
-        error: { code: scenario.code, message: scenario.message },
-      });
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expect(page.getByRole("alert")).toContainText(scenario.message);
-      const targetState = await readPeriod(request, target.periodId);
-      const successorState = await readPeriod(request, successor.periodId);
-      expect(targetState).toMatchObject(target);
-      expect(successorState).toMatchObject({
-        periodId: successor.periodId,
-        startDate: successor.startDate,
-        endDate: scenario.options.successorEndDate ?? successor.endDate,
-        budgetYen: successor.budgetYen,
-      });
+      expect(writes).toEqual([proposal]);
+      await expect(
+        page.getByText("期間: 2026-06-21 - 2026-07-20"),
+      ).toBeVisible();
     });
   }
 });
@@ -227,11 +204,7 @@ test("cancels and escapes a next-period proposal without confirming", async ({
   await seedBoundaryPair(request);
   await page.goto(`${getBaseUrl()}/?periodId=${successor.periodId}`);
   await waitForDashboardReady(page);
-  let confirmations = 0;
-  page.on("request", (outgoing) => {
-    if (outgoing.method() === "PUT" && outgoing.postDataJSON().confirmation)
-      confirmations++;
-  });
+  const { writes, proposal } = observeBoundaryWrites(page, successor.periodId);
   await applyRange(page, { startDate: "2026-07-20" });
   await page
     .getByRole("alertdialog")
@@ -242,11 +215,8 @@ test("cancels and escapes a next-period proposal without confirming", async ({
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  expect(confirmations).toBe(0);
-  await assertUnchangedPair(request);
-  await expect(page.getByTestId("period-select")).toHaveValue(
-    successor.periodId,
-  );
+  expect(writes).toEqual([proposal, proposal]);
+  await assertSelectedBoundary(page, successor.periodId);
 });
 
 test("rejects a stale previous period while editing the next period", async ({
@@ -275,16 +245,8 @@ test("rejects a stale previous period while editing the next period", async ({
   await expect(page.locator("#range-confirmation-feedback")).toContainText(
     "もう一度編集してください。",
   );
-  await expect(page.getByTestId("period-select")).toHaveValue(
-    successor.periodId,
-  );
+  await assertSelectedBoundary(page, successor.periodId);
   await expect(page.getByTestId("current-period-range-start")).toHaveValue(
-    successor.startDate,
-  );
-  expect((await readPeriod(request, target.periodId)).endDate).toBe(
-    target.endDate,
-  );
-  expect((await readPeriod(request, successor.periodId)).startDate).toBe(
     successor.startDate,
   );
   await applyRange(page, { startDate: "2026-07-20" });

@@ -73,27 +73,3 @@ for (const [name, destination] of [
     }
   });
 }
-
-test("retains framework CSRF and reset authorization guards", async ({
-  request,
-}) => {
-  const endpoint = `${getBaseUrl()}/api/__test/reset`;
-  const crossSite = await request.post(endpoint, {
-    headers: { origin: "https://untrusted.example" },
-  });
-  expect(crossSite.status()).toBe(403);
-  expect(await crossSite.text()).toContain(
-    "Cross-site POST form submissions are forbidden",
-  );
-
-  const wrongToken = await request.post(endpoint, {
-    headers: {
-      "content-type": "application/json",
-      "x-yosan-flow-e2e-reset-token": "wrong-token",
-    },
-  });
-  expect(wrongToken.status()).toBe(403);
-  expect(await wrongToken.json()).toEqual({
-    error: { code: "FORBIDDEN", message: "Forbidden" },
-  });
-});

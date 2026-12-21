@@ -1,41 +1,9 @@
-import { createTestServer } from "@cloudflare/test-server";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { test } from "node:test";
+import { startWorker } from "../../tests/worker/local-worker.ts";
 
 test("the single Preview module serves the dashboard, D1 and assets", async (t) => {
-  const server = createTestServer({
-    workers: [
-      {
-        miniflareConfig: {
-          name: "yosan-flow-pr",
-          compatibilityDate: "2026-04-18",
-          compatibilityFlags: ["nodejs_compat"],
-          manifest: {
-            mainModule: "_worker.js",
-            modules: {
-              "_worker.js": {
-                type: "esm",
-                contents: readFileSync(".tmp-pr-worker.js", "utf8"),
-              },
-            },
-          },
-          env: {
-            DB: { type: "d1", id: "pr-test" },
-            ASSETS: { type: "assets" },
-          },
-          assets: {
-            directory: resolve(".cloudflare/output/v1/workers/default/assets"),
-            hasUserWorker: true,
-          },
-        },
-      },
-    ],
-  });
-  t.after(() => server.close());
-  const { url } = await server.listen();
-  await server.getWorker().applyD1Migrations("DB");
+  const { server, url } = await startWorker(t);
   const page = await server.fetch("/");
   assert.equal(page.status, 200);
   assert.match(await page.text(), /<main class="dashboard-page"/);
