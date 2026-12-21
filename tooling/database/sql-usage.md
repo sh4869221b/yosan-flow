@@ -104,6 +104,10 @@ these files with ORM calls:
   `tests/unit/migration-baseline.test.ts` contain artificial fixtures, assertions
   and negative controls. Their destructive statements target fresh disposable
   databases, never normal local state or remote D1.
+- `tests/worker/period-api.ts` reads all four mutable tables in the isolated
+  test Worker to check rejection and rollback. `tests/worker/day-entry.test.ts`
+  seeds a synthetic over-limit row that cannot be written through the public API.
+  Both use per-test, migrated D1 bindings with remote access disabled.
 - `tests/migrations/sqlite-d1.ts` executes application SQL on real SQLite with
   bound parameters and rollback around batches. `cf.test.ts` separately
   checks the D1 migration ledger and data preservation on isolated local D1.

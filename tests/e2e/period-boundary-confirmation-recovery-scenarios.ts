@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { getBaseUrl } from "./dashboard-shared";
 import {
   proposeNextBoundary,
-  countConfirmations,
+  observeBoundaryWrites,
   gotoTarget,
   proposeBoundaryChange,
-  readPeriod,
+  assertSelectedBoundary,
   seedBoundaryPair,
   successor,
   target,
@@ -84,6 +84,7 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
     await gotoTarget(page);
     await page.getByText("期間の日付や予算を変更する").click();
     await page.getByLabel("期間予算 (円)").fill("123456");
+    const { writes, proposal, confirmation } = observeBoundaryWrites(page);
     await proposeBoundaryChange(page);
     if (!saved)
       expect(
@@ -94,7 +95,6 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
           })
         ).status,
       ).toBe(200);
-    const confirmPuts = countConfirmations(page);
     let failures = 0;
     await page.route(
       failingGet !== "summary"
@@ -155,14 +155,15 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
     await expect(page.locator("#range-confirmation-feedback")).toContainText(
       saved ? "期間を保存しました。" : "もう一度編集してください。",
     );
-    expect(confirmPuts()).toBe(1);
-    expect(await readPeriod(request, target.periodId)).toMatchObject({
-      ...target,
-      endDate: saved ? "2026-07-21" : target.endDate,
-    });
-    expect((await readPeriod(request, successor.periodId)).budgetYen).toBe(
-      saved ? successor.budgetYen : 91000,
-    );
+    expect(writes).toEqual([proposal, confirmation]);
+    if (saved)
+      await assertSelectedBoundary(
+        page,
+        target.periodId,
+        "2026-07-21",
+        "2026-07-22",
+      );
+    else await assertSelectedBoundary(page);
   });
 }
 
@@ -170,8 +171,11 @@ test("recovers a saved next-period boundary with GET-only retry", async ({
   page,
   request,
 }) => {
+  const { writes, proposal, confirmation } = observeBoundaryWrites(
+    page,
+    successor.periodId,
+  );
   await proposeNextBoundary(page, request);
-  const confirmPuts = countConfirmations(page);
   let failures = 0;
   await page.route("**/api/periods", async (route) => {
     if (route.request().method() === "GET" && failures++ === 0) {
@@ -194,17 +198,14 @@ test("recovers a saved next-period boundary with GET-only retry", async ({
   await page
     .getByRole("button", { name: "最新情報を再取得", exact: true })
     .click();
-  await expect(page.getByTestId("period-select")).toHaveValue(
+  await assertSelectedBoundary(
+    page,
     successor.periodId,
+    "2026-07-19",
+    "2026-07-20",
   );
   await expect(page.getByTestId("current-period-range-start")).toHaveValue(
     "2026-07-20",
   );
-  expect(confirmPuts()).toBe(1);
-  expect((await readPeriod(request, target.periodId)).endDate).toBe(
-    "2026-07-19",
-  );
-  expect((await readPeriod(request, successor.periodId)).startDate).toBe(
-    "2026-07-20",
-  );
+  expect(writes).toEqual([proposal, confirmation]);
 });

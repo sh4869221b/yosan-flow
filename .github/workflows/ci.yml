@@ -230,6 +230,9 @@ jobs:
       - name: Test the built Worker and Dot expense consumer
         run: node --test tooling/dot-expense/*.test.mjs
 
+      - name: Test HTTP contracts in workerd with isolated D1
+        run: node --test tests/worker/*.test.ts
+
   e2e-shard-1:
     name: E2E tests (shard 1/2)
     needs: changes

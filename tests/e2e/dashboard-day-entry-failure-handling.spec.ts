@@ -29,8 +29,11 @@ test("rejects malformed day-entry yen values before requests", async ({
   const modal = page.getByTestId("day-entry-modal");
   await expect(modal).toBeVisible();
 
-  for (const input of ["", "1e3", "1000abc", "-1", "9007199254740993"]) {
-    await modal.getByLabel("追加する支出額 (円)").fill(input);
+  const amountInput = modal.getByLabel("追加する支出額 (円)");
+  await expect(amountInput).toHaveAttribute("type", "text");
+  await expect(amountInput).toHaveAttribute("inputmode", "numeric");
+  for (const input of ["", "9007199254740993"]) {
+    await amountInput.fill(input);
     await modal.getByRole("button", { name: "支出を追加" }).click();
     await expect(modal.getByRole("alert")).toContainText(
       "入力額は 0 以上の整数で入力してください。",
@@ -43,7 +46,6 @@ test("rejects malformed day-entry yen values before requests", async ({
   }
 
   const memo = "小数入力でも保持されるメモ";
-  const amountInput = modal.getByLabel("追加する支出額 (円)");
   await amountInput.fill("1.5");
   await modal.getByLabel("メモ").fill(memo);
   await modal.getByRole("button", { name: "支出を追加" }).click();
@@ -205,12 +207,6 @@ test("reuses the fallback key when a save response is lost", async ({
   await expect(day.getByTestId(`used-${todayDate}`)).toHaveText("300 円");
   expect(keys).toEqual([expect.any(String), keys[0]]);
   expect(keys[0]).toMatch(/^[0-9a-f]{32}\.[0-9a-f]{32}$/);
-  const history = await request.get(
-    `${getBaseUrl()}/api/periods/${periodId}/days/${todayDate}/history`,
-  );
-  expect(await history.json()).toMatchObject({
-    histories: [{ inputYen: 300 }],
-  });
 });
 
 const summaryRecoveryModes = [

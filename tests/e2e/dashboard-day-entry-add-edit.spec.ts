@@ -72,7 +72,13 @@ test("supports add and history row edit in day modal, and keeps values after rel
   const editingRow = modal.locator("li.editing");
   const editAmount = editingRow.getByLabel("入力額 (円)");
   await expect(editAmount).toBeFocused();
-  for (const input of ["", "1e3", "1000abc", "9007199254740993"]) {
+  await expect(editAmount).toHaveAttribute("type", "text");
+  await expect(editAmount).toHaveAttribute("inputmode", "numeric");
+  const edits: string[] = [];
+  page.on("request", (outgoing) => {
+    if (outgoing.method() === "PATCH") edits.push(outgoing.url());
+  });
+  for (const input of ["", "9007199254740993"]) {
     await editAmount.fill(input);
     await editingRow.getByRole("button", { name: "保存", exact: true }).click();
     await expect(
@@ -81,7 +87,9 @@ test("supports add and history row edit in day modal, and keeps values after rel
         .getByTestId(`used-${todayDate}`),
     ).toHaveText("2000 円");
     await expect(editingRow).toBeVisible();
+    await expect(editAmount).toHaveValue(input);
   }
+  expect(edits).toEqual([]);
   await expect(editAmount).toHaveAttribute("aria-invalid", "true");
   await expect(editAmount).toHaveAttribute("aria-describedby", /history-edit-/);
   await expect(editingRow.getByRole("alert")).toContainText(

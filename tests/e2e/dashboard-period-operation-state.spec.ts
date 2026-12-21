@@ -7,8 +7,7 @@ import {
 import { seedPeriod } from "./helpers/db";
 import {
   applyRange,
-  assertUnchangedPair,
-  assertUpdatedPair,
+  assertSelectedBoundary,
   gotoTarget,
   seedBoundaryPair,
   target,
@@ -266,10 +265,13 @@ for (const confirm of [false, true]) {
     );
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(controls(page).budget).toBeEnabled();
-    if (confirm) {
-      await assertUpdatedPair(request);
-    } else {
-      await assertUnchangedPair(request);
-    }
+    if (confirm)
+      await assertSelectedBoundary(
+        page,
+        target.periodId,
+        payload.endDate,
+        "2026-07-22",
+      );
+    else await assertSelectedBoundary(page);
   });
 }

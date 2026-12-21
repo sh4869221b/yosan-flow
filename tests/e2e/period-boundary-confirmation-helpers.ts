@@ -216,27 +216,46 @@ export async function proposeNextBoundary(
   await applyRange(page, { startDate: "2026-07-20" });
 }
 
-export function countConfirmations(page: Page): () => number {
-  let count = 0;
-  page.on("request", (outgoing) => {
-    if (outgoing.method() === "PUT" && outgoing.postDataJSON().confirmation)
-      count++;
+// Capture every browser mutation. A leaked budget-only PUT has no
+// confirmation field and would pass a confirmation count or a label check.
+export function observeBoundaryWrites(
+  page: Page,
+  edited: typeof target.periodId | typeof successor.periodId = target.periodId,
+) {
+  const url = getBaseUrl() + "/api/periods/" + edited;
+  const writes: unknown[] = [];
+  page.on("request", (request) => {
+    const method = request.method();
+    if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return;
+    writes.push(
+      method === "PUT" && request.url() === url
+        ? request.postDataJSON()
+        : { method, url: request.url() },
+    );
   });
-  return () => count;
+  const proposal =
+    edited === target.periodId
+      ? { startDate: target.startDate, endDate: "2026-07-21" }
+      : { startDate: "2026-07-20", endDate: successor.endDate };
+  const confirmation = {
+    ...proposal,
+    confirmation: expect.objectContaining({ editedPeriodId: edited }),
+  };
+  return { writes, proposal, confirmation };
 }
 
 export async function assertSelectedBoundary(
   page: Page,
-  request: APIRequestContext,
-  edited: string,
-  previousEnd: string,
-  nextStart: string,
+  edited: string = target.periodId,
+  previousEnd: string = target.endDate,
+  nextStart: string = successor.startDate,
 ): Promise<void> {
-  await expect(page.getByTestId("period-select")).toHaveValue(edited);
-  expect((await readPeriod(request, target.periodId)).endDate).toBe(
-    previousEnd,
+  const select = page.getByTestId("period-select");
+  await expect(select).toHaveValue(edited);
+  await expect(select.locator(`option[value="${target.periodId}"]`)).toHaveText(
+    `${target.startDate} - ${previousEnd}`,
   );
-  expect((await readPeriod(request, successor.periodId)).startDate).toBe(
-    nextStart,
-  );
+  await expect(
+    select.locator(`option[value="${successor.periodId}"]`),
+  ).toHaveText(`${nextStart} - ${successor.endDate}`);
 }
