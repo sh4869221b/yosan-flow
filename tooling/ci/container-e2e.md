@@ -1,13 +1,28 @@
-# Container E2E
+# E2E ランナー
 
-通常開発と非 E2E CI は既存 Node/pnpm のままです。ローカル、CI、手動 E2E
-だけ、公式 Playwright Ubuntu image を使い、依存導入・smoke・build・verify・
-cf・Vite preview・使い捨て D1・Playwright を同じ container/path で実行します。
+## GitHub Actions
 
-## 実行
+通常 CI と手動 E2E は独立した Ubuntu ランナー上で、各シャードを直接実行します。
+`bash scripts/e2e-linux.sh --shard=1/2` と `--shard=2/2` が入口です。
+各ジョブで Node をセットアップし、共有の `scripts/e2e-container-inner.sh` が
+pnpm の検証、依存導入、smoke、ビルド、Playwright を順に実行します。
+このスクリプト名と成果物パスはローカル手順との互換性のために維持しています。
+Actions はコンテナーの取得・構築・起動を行いません。
+
+- ランナー専用の HOME と環境変数の許可リストを使います。locale は C.UTF-8、
+  タイムゾーンは UTC、ブラウザーは en-US。アプリの営業日は引き続き日本時間です。
+- `dpkg-deb -x` で検証済みフォントを作業領域に展開し、fontconfig をそのプロセスに限定します。
+  Playwright の `install --only-shell chromium` で Chromium Headless Shell と FFmpeg を取得します。
+  共有ライブラリ、DejaVu、fontconfig、jq、dpkg-deb は Ubuntu ランナーのものを使います。
+- `image.json` はローカル向けの版整合性チェックに残ります。実行環境は
+  `runner.json`、実ブラウザーとフォントは `manifest.json` で確認できます。
+- 直接実行の再現には専用のクリーンな Linux amd64 checkout を使ってください。
+  ローカルでは通常のビルド経路を使い、Actions 専用の事前ビルドフラグを手動設定しません。
+
+## ローカル実行
 
 Linux x86_64/amd64、bash、プロジェクト定義の Node が必要です。
-コンテナーの既定は Docker Engine と BuildKit で、GitHub Actions でも変更しません。Node は `.node-version`、pnpm は `package.json#packageManager`、
+コンテナーの既定は Docker Engine と BuildKit です。Node は `.node-version`、pnpm は `package.json#packageManager`、
 Playwright の解決版は `pnpm-lock.yaml` が正です。通常開発の手順は変えません。
 
 ```bash
@@ -27,10 +42,9 @@ Podman は一般ユーザーで実行し、`--userns=keep-id` で成果物を呼
 UID/GID で書き込みます。Docker 互換パッケージや Podman の API ソケットは不要です。
 イメージとそのキャッシュは Docker とは別です。
 
-標準入口は `scripts/e2e-container.sh` です。CI/手動 workflow も同じ入口を使い、
+ローカルの標準入口は `scripts/e2e-container.sh` です。CI/手動 workflow は
 shard は別 runner、各１ worker で実行します。Playwright 引数は literal argv
-として渡し、wrapper が workers=1 を固定します。`test:e2e:worker` は container
-内部専用の Playwright command で、host 開発環境の代替入口ではありません。
+として渡し、wrapper が workers=1 を固定します。`test:e2e:worker` は共有ランナー内部専用です。
 ローカルでは suite 全体を実行し、元の build-before-migration path を使います。
 
 E2E checkout に `.env*` / `.dev.vars*`（example 除く）がある場合は、内容を
@@ -57,7 +71,7 @@ node_modules は呼出し元 UID が所有する専用 `.tmp-container-modules` 
 pnpm store だけを別の専用 bind mount で再利用します。
 一つの container を `/work/yosan-flow` で動かし、呼出し元 UID/GID を使います。
 既存の CI prebuild SHA/run/attempt/job/cwd/Node/env/output digest/timing guard
-は変更しません。CI だけ container 内で build 後に PREBUILT flag を設定します。
+は変更しません。CI だけ同じ runner で build 後に PREBUILT flag を設定します。
 local-intent/reset token、local migrations、D1 分離、test inventory、Quality、
 JSON/HTML/Wrangler diagnostics と７日の保持を維持します。remote D1 は使いません。
 
@@ -70,7 +84,7 @@ range だけでなく lock の解決済み Playwright を読み、image tag と�
 @test / Playwright / core、headless revision と実 browser version、FFmpeg
 revision/executable と real video、日本語 font selection/screenshot を確認します。
 
-Node tag は `.node-version` から組み立て、公式 `docker.io/library/node` の
+ローカルの Node tag は `.node-version` から組み立て、公式 `docker.io/library/node` の
 `nodeDigest` 固定 executable を Noble に取り込み、実行版を再検証します。
 pnpm の版・official registry archive の SHA-512 は既存定義と manager lock を
 再利用する `scripts/pnpm-e2e.ts` で検証し、手作業の別 version 定義を持ちません。
@@ -83,11 +97,11 @@ Noto CJK は `container/font.json` の exact package version、サイズ、SHA-2
 で固定し、scoped fontconfig で Noto JP / DejaVu を選びます。pin は Ubuntu Noble
 の署名済み InRelease → Packages.xz → fonts-noto-cjk の配布情報を照合済みです。
 `e2e-font.ts` は official HTTPS archive、失敗時は official Azure mirror を使い、
-各要求を本文取得も含め60秒に制限します。image pulls と並列に取得し、検証後だけ
+各要求を本文取得も含め60秒に制限します。検証後だけ
 cache に原子的に保存します。cache hit でも毎回サイズとSHA-256を照合し、破損時は
 失敗にします。削除・再取得する場合も pin を緩めないでください。
 
-Docker build context は Dockerfile、fonts.conf、font.json、検証済み font.deb
+ローカルの Docker build context は Dockerfile、fonts.conf、font.json、検証済み font.deb
 だけです。app checkout、node_modules、env、Git credentials、D1 state を COPY
 しません。build 内でも hash / size / package / version を検証し、`dpkg -i` で
 同一パッケージを導入します。APT index更新・font download はbuild中に不要です。
@@ -112,8 +126,14 @@ lock の store も再利用し、不足分だけ取得します。`pnpm install 
 と integrity / release-age / supply-chain policy は毎回適用します。font/build
 設定の変更で依存 cache 全体を無効にしません。font cache は font.json の hash
 を key にし、約61.2MBの検証済みdebだけを保存します。依存lockの更新と独立です。
-image は各 hosted runner で official registry の digest から取得し、build します。
-Docker のその runner/local 内の layer cache は再利用しますが、image tar/gzip を
+ブラウザーとビルド成果物はジョブごとに用意します。
+`.tmp-container-e2e/*-timing.json` はフォント、ツール、依存、ブラウザー、
+smoke、ビルド、テスト、合計時間を記録します。失敗時の trace、画面、
+HTML、Wrangler ログ、日本語のスクリーンショットも引き続き保存します。
+
+## ローカルのイメージ管理
+
+ローカルの Docker 内の layer cache は再利用しますが、image tar/gzip を
 repository cache に保存・復元しません。比較用 workflow / artifact snapshot
 transport は運用に持ち込みません。過去の Nix cache をこの PR で削除しません。
 
@@ -123,9 +143,7 @@ transport は運用に持ち込みません。過去の Nix cache をこの PR �
 そのものを同条件の Nix より速いと主張しません。official base の不要 browser
 も含む取得サイズ、registry availability/rate limits、初回font取得は残ります。
 
-`.tmp-container-e2e/*-timing.json` は pulls/build/bootstrap/dependencies/smoke/
-app build/test/total を記録し、manifest と image ID/cache-hit を timing artifact
-へ常時保存します。失敗時は元の diagnostics と日本語 screenshot を保存します。
+ローカルでは image ID と cache hit も記録します。
 `vfs` driver は layer/container 全体をコピーし、overlay2 より disk を使う場合が
 あります。ホスト設定・権限・sandbox・sysctl を変えて実行を通すことはしません。
 

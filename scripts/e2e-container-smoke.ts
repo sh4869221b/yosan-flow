@@ -34,12 +34,16 @@ const headless = browsers.find(
 const ffmpeg = browsers.find(
   (entry: { name: string }) => entry.name === "ffmpeg",
 );
-assert.equal(process.env.PLAYWRIGHT_BROWSERS_PATH, "/ms-playwright");
+const direct = process.env.E2E_LINUX_RUNNER === "1";
+const root = direct
+  ? join(process.cwd(), ".tmp-container-e2e/browsers")
+  : "/ms-playwright";
+assert.equal(process.env.PLAYWRIGHT_BROWSERS_PATH, root);
 assert.ok(
-  existsSync(`/ms-playwright/chromium_headless_shell-${headless.revision}`),
+  existsSync(`${root}/chromium_headless_shell-${headless.revision}`),
   "Missing locked headless shell revision",
 );
-const ffmpegPath = `/ms-playwright/ffmpeg-${ffmpeg.revision}/ffmpeg-linux`;
+const ffmpegPath = `${root}/ffmpeg-${ffmpeg.revision}/ffmpeg-linux`;
 assert.match(
   execFileSync(ffmpegPath, ["-version"], { encoding: "utf8" }),
   /ffmpeg version/,
@@ -56,6 +60,14 @@ try {
   const page = await browser.newPage({
     recordVideo: { dir: ".tmp-container-e2e/video" },
   });
+  const locale = await page.evaluate(() => ({
+    language: navigator.language,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }));
+  if (direct) {
+    assert.equal(font, "Noto Sans CJK JP");
+    assert.deepEqual(locale, { language: "en-US", timeZone: "UTC" });
+  }
   await page.setContent(
     '<p style="font:32px sans-serif">予算・支出・日本語</p>',
   );
@@ -77,6 +89,7 @@ try {
     ".tmp-container-e2e/manifest.json",
     JSON.stringify({
       ...config,
+      locale,
       chromium: browser.version(),
       headlessRevision: headless.revision,
       ffmpegRevision: ffmpeg.revision,

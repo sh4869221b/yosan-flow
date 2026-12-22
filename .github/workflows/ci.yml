@@ -247,7 +247,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js for container orchestration
+      - name: Set up Node.js for Playwright
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -256,9 +256,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .tmp-container-store
-          key: pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-manager-${{ hashFiles('pnpm-lock.yaml') }}
+          key: pnpm-linux-e2e-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-manager-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            pnpm-container-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-
+            pnpm-linux-e2e-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-workspace.yaml') }}-
 
       - name: Cache verified Japanese font package
         uses: actions/cache@v6
@@ -266,8 +266,8 @@ jobs:
           path: .tmp-container-fonts/*.deb
           key: e2e-font-v1-${{ hashFiles('tooling/ci/container/font.json') }}
 
-      - name: E2E tests in fixed container
-        run: bash scripts/e2e-container.sh --shard=${{ env.E2E_SHARD }}/2
+      - name: E2E tests on Ubuntu
+        run: bash scripts/e2e-linux.sh --shard=${{ env.E2E_SHARD }}/2
 
       - name: Upload E2E diagnostics
         if: ${{ failure() }}

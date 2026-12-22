@@ -182,15 +182,25 @@ describe("CI-only E2E prebuild", () => {
 
 describe("E2E setup workflow contract", () => {
   it.each(["ci", "e2e"])(
-    "runs smoke, guarded build and tests in the same container in %s",
+    "runs smoke, guarded build and tests on the same Linux runner in %s",
     (workflow) => {
       const text = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
-      expect(text).toMatch(/run: bash scripts\/e2e-container.sh --shard=.+\/2/);
+      expect(text).toMatch(/run: bash scripts\/e2e-linux\.sh --shard=.+\/2/);
       expect(text).toContain("persist-credentials: false");
       expect(text).not.toMatch(
-        /nix-e2e|Cache E2E image|comparison-cache|continue-on-error/,
+        /nix-e2e|Cache E2E image|comparison-cache|continue-on-error|docker|podman|^ +container:|e2e-container\.sh/im,
       );
       const inner = readFileSync("scripts/e2e-container-inner.sh", "utf8");
+      const linux = readFileSync("scripts/e2e-linux.sh", "utf8");
+      expect(linux).toContain('bash scripts/e2e-container-inner.sh "$@"');
+      expect(linux + inner).not.toMatch(/\b(docker|podman|sudo)\b/);
+      expect(inner).toContain("measure fonts prepare_fonts");
+      expect(inner).toContain(
+        "measure browser pnpm exec playwright install --only-shell chromium",
+      );
+      expect(inner).toContain(
+        "measure smoke node scripts/e2e-container-smoke.ts",
+      );
       expect(inner.indexOf("measure smoke")).toBeLessThan(
         inner.indexOf("measure build"),
       );
@@ -208,6 +218,39 @@ describe("E2E setup workflow contract", () => {
       );
     },
   );
+
+  it("passes literal Linux arguments and CI identity without app or cloud secrets", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "e2e-linux-"));
+    directories.push(cwd);
+    mkdirSync(join(cwd, "scripts"));
+    writeFileSync(
+      join(cwd, "scripts/e2e-container-inner.sh"),
+      "node -e 'console.log(JSON.stringify([process.env, process.argv.slice(1)]))' -- \"$@\"",
+    );
+    const args = ["--shard=2/2", "--grep", "budget $(exit 1)"];
+    const [env, forwarded] = JSON.parse(
+      execFileSync("bash", [resolve("scripts/e2e-linux.sh"), ...args], {
+        cwd,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_RUN_ID: "123",
+          GITHUB_TOKEN: "private",
+          CLOUDFLARE_API_TOKEN: "private",
+          VITE_TEST_SECRET: "private",
+          YOSAN_FLOW_E2E_PREBUILT: "1",
+        },
+      }),
+    );
+    expect(forwarded).toEqual(args);
+    expect(env).toMatchObject({
+      GITHUB_RUN_ID: "123",
+      TZ: "UTC",
+      LANG: "C.UTF-8",
+    });
+    expect(env.YOSAN_FLOW_E2E_PREBUILT).toBeUndefined();
+    expect(JSON.stringify(env)).not.toContain("private");
+  });
 
   it("keeps local builds, isolated D1 and single-worker CI runs with no focused tests", () => {
     const config = resolve("playwright.config.ts");
