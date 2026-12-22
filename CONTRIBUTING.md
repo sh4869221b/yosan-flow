@@ -582,32 +582,22 @@ suppress whole files or run autofix in CI to obtain a pass.
 
 ### E2E timing and baseline
 
-Local and hosted E2E use the [fixed container runner](tooling/ci/container-e2e.md).
-The normal Node/pnpm development environment and non-E2E CI are unchanged. Run
-`pnpm test:e2e` from a secret-free checkout with Docker/BuildKit available; examples
-and a dedicated worktree procedure are documented there. CI/manual workflows use
-the same wrapper with shards `1/2` and `2/2`. The internal `test:e2e:worker` script
-runs Playwright only inside that container. One worker, local D1 migrations/reset
-and the existing browser/headless settings remain mandatory.
+[E2E runners](tooling/ci/container-e2e.md) use the same lockfile, smoke checks,
+build and browser tests. Local `pnpm test:e2e` uses the existing container from
+a secret-free checkout. CI and manual Actions jobs run `scripts/e2e-linux.sh`
+directly on Ubuntu. Each job downloads the locked Chromium headless shell and
+FFmpeg, extracts the verified Japanese font locally and runs the browser smoke
+test before building. Only the pnpm store and verified font package are cached.
 
-The official Playwright/Node images use digest pins, Node/pnpm definitions are
-reused, and the resolved Playwright lock version must match the image. Japanese
-fonts, browser version and FFmpeg video are smoke-tested before building. Each
-shard installs, builds and tests in the same container/path. Image tar/gzip cache
-and comparison snapshot artifacts are not used; Actions caches the pnpm
-store and integrity-verified font package. See the runner guide for distribution/authentication limits and updates.
-
-`YOSAN_FLOW_E2E_PREBUILT=1` is set only inside the CI container after a successful
-same-container build. The original SHA/run/attempt/job/cwd/Node/environment/output
-and timing guards remain intact. A local invocation uses the original build path;
-do not set this CI-only flag manually. Generated output is never shared across
-shards, and each shard owns its disposable local D1. Revert this migration as a
-reviewed change for rollback; do not relax the prebuild or reset guards.
+`YOSAN_FLOW_E2E_PREBUILT=1` is set by the CI runner only after a successful
+build in that job. The original SHA/run/attempt/job/cwd/Node/environment/output
+and timing guards remain intact. A local invocation uses the original build path.
+Do not set this CI-only flag manually or share output between shards.
 
 Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent hosted runners, with one Playwright worker and runner-local D1 state per shard. `fail-fast: false` lets the other shard finish after a failure, and `Quality checks` requires both CI shards to succeed. The **E2E timing summary** runs after both shards complete and publishes a separate section for each shard. Open the workflow run's summary or the `Summarize completed E2E job` log for timing, outcome counts and the five slowest individual tests in each shard.
 
 - **Job** is the completed E2E job's `completed_at - started_at`, excluding queue time and the dependent summary job. It includes the measurement upload.
-- **E2E step** is the existing `pnpm test:e2e` step interval. Every other completed step has its own interval; their sum need not equal job wall-clock.
+- **E2E step** is the `E2E tests on Ubuntu` step interval. Every other completed step has its own interval; their sum need not equal job wall-clock.
 - **Startup** is build start to Playwright's HTTP-ready observation. It includes build, any remaining parallel browser-install wait, D1 migrations, server startup, HTTP detection and the handoff to global setup. CI records **E2E application build** separately; the local build path leaves that optional metric unavailable.
 - **Playwright** is the JSON report's `stats.duration`. **Attempts** sums every individual test/project entry's attempt durations, including retries. The top five rank those individual entries by their summed durations.
 - Counts use final report outcomes: expected, unexpected/failed, flaky and skipped. A test that passes after a failed attempt is flaky, not an additional failed test.
