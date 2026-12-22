@@ -46,7 +46,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "cf": "^1.1.0",
+    "cf": "^1.2.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
