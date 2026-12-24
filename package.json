@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@cloudflare/test-server": "0.3.0",
-    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/vite-plugin": "2.2.2",
     "@playwright/test": "^1.66.1",
     "@sveltejs/adapter-cloudflare": "^10.0.1",
     "@sveltejs/kit": "^3.5.3",
