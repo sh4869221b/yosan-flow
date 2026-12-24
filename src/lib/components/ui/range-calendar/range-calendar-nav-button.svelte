@@ -48,7 +48,7 @@
   {...restProps}
 >
   {#snippet child({ props })}
-    {@const disabled = callerDisabled || props.disabled === true}
+    {const disabled = $derived(callerDisabled || props.disabled === true)}
     <button
       {...props}
       type="button"

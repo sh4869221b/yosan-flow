@@ -393,7 +393,7 @@
   </form>
 {/snippet}
 
-<li class:editing={isEditing}>
+<li class={{ editing: isEditing }}>
   <div class="history-row-header">
     <div class="history-meta">
       <strong>{history.operationType === "add" ? "追加" : "調整"}</strong>
