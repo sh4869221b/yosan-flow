@@ -82,7 +82,7 @@ describe("Fallow CI wiring", () => {
   it.each(required)(
     "propagates failure, cancellation and skipping from %s",
     (job) => {
-      for (const status of ["failure", "cancelled", "skipped"]) {
+      for (const status of ["failure", "cancelled", "skipped", "", "unknown"]) {
         const results = Object.fromEntries(
           required.map((requiredJob) => [requiredJob, "success"]),
         );
@@ -109,7 +109,7 @@ describe("Fallow CI wiring", () => {
     }
     for (const job of required) {
       const expected = results[job];
-      for (const status of ["failure", "cancelled", "skipped"]) {
+      for (const status of ["failure", "cancelled", "skipped", "", "unknown"]) {
         if (status === expected) continue;
         expect(aggregate({ ...results, [job]: status }, "true").status).toBe(1);
       }
@@ -139,7 +139,7 @@ describe("Fallow CI wiring", () => {
     expect(workflow).toContain("steps: &e2e-steps");
     expect(workflow).toContain("steps: *e2e-steps");
     expect(workflow).toContain(
-      "run: bash scripts/e2e-linux.sh --shard=${{ env.E2E_SHARD }}/2",
+      "run: bash scripts/e2e-linux.sh --shard=${{ env.E2E_SHARD }}/${{ env.E2E_SHARD_COUNT }}",
     );
     expect(workflow).not.toMatch(/continue-on-error|pull_request_target/);
   });
