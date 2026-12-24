@@ -23,7 +23,12 @@ type DailyTotalUpsertInput = {
   nowIso: string;
 };
 
-type DailyTotalTransaction = DatabaseTransaction<any, DailyTotalRecord, any>;
+type DailyTotalTransaction = {
+  state: Pick<
+    DatabaseTransaction<unknown, DailyTotalRecord>["state"],
+    "dailyTotals"
+  >;
+};
 
 export interface DailyTotalRepository {
   findByDate(

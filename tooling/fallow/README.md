@@ -636,6 +636,16 @@ reduced estimated CRAP for the `tick().then` callback at line 225 from 56 to 42.
 It remains an H2 finding. Both maps now count one fewer high and one more
 moderate finding. Restoring either pre-change file trips the revised gate.
 
+On 2026-12-24, the period settings focus changes against `45f593e` removed
+the remaining application clone (D10, budget and date form focus recovery).
+Fallow 3.59.1 reported 3 test-only clone groups instead of 4 groups and 45
+duplicated lines instead of 72. Dead code remained at zero. Four H2 estimates
+cleared, one critical post-tick callback in each form and the two submit handlers
+(high for dates, moderate for budget). The remaining 46 health findings comprise
+6 critical, 15 high and 25 moderate. Only the resolved clone and these four
+counts were removed. Focus recovery is covered by unit tests and Playwright,
+including navigation to another period during a pending save.
+
 ## Native baseline files and review workflow
 
 `dead-code.baseline.json`, `dupes.baseline.json`, and `health.baseline.json` are the

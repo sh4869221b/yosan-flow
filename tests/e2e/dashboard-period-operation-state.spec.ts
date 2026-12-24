@@ -132,6 +132,57 @@ test.describe("independent period operations", () => {
     });
   }
 
+  for (const operation of ["budget", "range"] as const) {
+    test(`a late ${operation} save leaves the new period and focus alone`, async ({
+      page,
+      request,
+    }) => {
+      const next = {
+        periodId: "next-period",
+        startDate: "2026-10-01",
+        endDate: "2026-10-31",
+        budgetYen: 90000,
+      };
+      await seedPeriod(request, getBaseUrl(), next);
+      await fillDrafts(page);
+      const pending = await holdResponse(page, periodUrl, "PUT");
+      try {
+        const saved = waitForResponse(page, periodUrl, "PUT");
+        await controls(page)[operation].press("Enter");
+        expect((await pending.arrived).status()).toBe(200);
+
+        // The selector is disabled during a save. A same-route navigation
+        // can still replace the selected period without remounting the form.
+        await page.evaluate((id) => {
+          const link = document.createElement("a");
+          link.href = `/?periodId=${id}`;
+          link.textContent = "次の期間を表示";
+          document.body.appendChild(link);
+        }, next.periodId);
+        await page.getByRole("link", { name: "次の期間を表示" }).click();
+        await expect(page.getByTestId("period-id")).toContainText(
+          next.periodId,
+        );
+        const heading = page.locator("#selected-period-heading");
+        await heading.focus();
+        pending.release();
+        expect((await saved).status()).toBe(200);
+        await expect(controls(page).selector).toBeEnabled();
+        await expect(heading).toBeFocused();
+        await expect(page.getByLabel("期間予算 (円)")).toHaveValue(
+          String(next.budgetYen),
+        );
+        await expect(page.getByTestId("current-period-range-end")).toHaveValue(
+          next.endDate,
+        );
+        await expect(page.getByRole("alert")).toHaveCount(0);
+      } finally {
+        pending.release();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+    });
+  }
+
   for (const budgetSaving of [true, false]) {
     test(`B3 only labels ${budgetSaving ? "budget" : "range"} saving through PUT and reconciliation`, async ({
       page,

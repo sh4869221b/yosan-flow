@@ -1,6 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
   import "./period-settings-form.css";
+  import {
+    captureSettingsFocus,
+    focusInView,
+    restoreSettingsFocus,
+    type SettingsFocusIntent,
+  } from "./period-settings-focus.ts";
   import type {
     ConfirmationResult,
     PeriodUpdateConfirmationState,
@@ -42,10 +48,7 @@
   let touchedEnd = $state(false);
   let submitAttempted = $state(false);
   let editedDraft: typeof range.draft | undefined;
-  let focusIntent = $state<{
-    periodId: string | null;
-    source: HTMLElement | null;
-  } | null>(null);
+  let focusIntent = $state.raw<SettingsFocusIntent | null>(null);
   const validation = $derived(range.validation);
   const disabled = $derived(
     range.saving ||
@@ -108,18 +111,13 @@
     editedDraft = range.draft;
   }
 
-  function focus(element: HTMLElement | null | undefined): void {
-    element?.focus();
-    element?.scrollIntoView({ block: "nearest" });
-  }
-
   function reset(): void {
     if (disabled) return;
     focusIntent = null;
     confirmation.dismissResult();
     range.reset();
     clearValidation();
-    focus(document.getElementById("current-period-range-start"));
+    focusInView(document.getElementById("current-period-range-start"));
   }
 
   function submissionFocusTarget(
@@ -144,7 +142,7 @@
       return;
     }
     if (range.saving || loading) return;
-    const failed = range.serverError || range.settingChanged;
+    const failed = Boolean(range.serverError || range.settingChanged);
     const target = submissionFocusTarget(intent.source);
     if (!target && !failed) {
       focusIntent = null;
@@ -153,25 +151,17 @@
     void tick().then(() => {
       if (focusIntent !== intent) return;
       focusIntent = null;
-      if (
-        !visible ||
-        selectedPeriodId !== intent.periodId ||
-        proposalPending ||
-        disabled
-      )
-        return;
-      const active = document.activeElement;
-      if (
-        !failed ||
-        active === document.body ||
-        active === intent.source ||
-        active?.matches(":disabled")
-      ) {
-        focus(target?.isConnected ? target : heading);
-      }
-      form
-        ?.querySelector(".error, [role='alert']")
-        ?.scrollIntoView({ block: "nearest" });
+      if (proposalPending) return;
+      restoreSettingsFocus(
+        { intent, failed, target },
+        {
+          selectedPeriodId,
+          visible,
+          disabled,
+          heading,
+          alert: form?.querySelector(".error, [role='alert']"),
+        },
+      );
     });
   });
 
@@ -196,22 +186,17 @@
           : result.kind === "saved"
             ? heading
             : document.getElementById("current-period-range-start");
-      if (target?.isConnected) focus(target);
+      if (target?.isConnected) focusInView(target);
     });
   });
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     focusIntent = null;
-    if (disabled || !range.dirty || range.settingChanged) return;
+    if (disabled || submitUnavailable) return;
     confirmation.dismissResult();
     submitAttempted = true;
-    const active = document.activeElement;
-    focusIntent = {
-      periodId: selectedPeriodId,
-      source:
-        active instanceof HTMLElement && form?.contains(active) ? active : null,
-    };
+    focusIntent = captureSettingsFocus(selectedPeriodId, form);
     if (validation.isValid) onsubmit();
   }
 </script>

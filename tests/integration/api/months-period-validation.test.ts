@@ -4,6 +4,7 @@ import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { POST as periodsPostDefaultRoute } from "../../../src/routes/api/periods/+server";
 import { PUT as periodPutDefaultRoute } from "../../../src/routes/api/periods/[periodId]/+server";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
+import { callRoute } from "./route-event-fixture";
 
 describe("period validation through D1 routes", () => {
   it("updates periods and preserves validation errors in D1 path", async () => {
@@ -23,7 +24,8 @@ describe("period validation through D1 routes", () => {
       predecessorPeriodId: "p-a",
     });
 
-    const overlapResponse = await periodsPostDefaultRoute({
+    const overlapResponse = await callRoute(periodsPostDefaultRoute, {
+      params: {},
       request: new Request("http://localhost/api/periods", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -34,7 +36,7 @@ describe("period validation through D1 routes", () => {
           budgetYen: 100000,
         }),
       }),
-    } as any);
+    });
     expect(overlapResponse.status).toBe(400);
     await expect(overlapResponse.json()).resolves.toMatchObject({
       error: { code: "PERIOD_OVERLAP" },
@@ -46,14 +48,14 @@ describe("period validation through D1 routes", () => {
       budgetYen: 100000,
     };
     const putPeriod = (periodId: string, body: object) =>
-      periodPutDefaultRoute({
+      callRoute(periodPutDefaultRoute, {
         params: { periodId },
         request: new Request(`http://localhost/api/periods/${periodId}`, {
           method: "PUT",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
         }),
-      } as any);
+      });
     const preview = await putPeriod("p-a", shortening);
     expect(preview.status).toBe(409);
     const previewBody = (await preview.json()) as {
@@ -83,7 +85,7 @@ describe("period validation through D1 routes", () => {
       error: { code: "PERIOD_CONTINUITY_VIOLATION" },
     });
 
-    const updateResponse = await periodPutDefaultRoute({
+    const updateResponse = await callRoute(periodPutDefaultRoute, {
       params: { periodId: "p-a" },
       request: new Request("http://localhost/api/periods/p-a", {
         method: "PUT",
@@ -94,7 +96,7 @@ describe("period validation through D1 routes", () => {
           budgetYen: 120000,
         }),
       }),
-    } as any);
+    });
     expect(updateResponse.status).toBe(200);
     await expect(updateResponse.json()).resolves.toMatchObject({
       periodId: "p-a",
@@ -116,12 +118,13 @@ async function createPeriod(
   body: CreatePeriodBody,
 ): Promise<void> {
   cloudflareRuntime.env = { DB: db };
-  const response = await periodsPostDefaultRoute({
+  const response = await callRoute(periodsPostDefaultRoute, {
+    params: {},
     request: new Request("http://localhost/api/periods", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-  } as any);
+  });
   expect(response.status).toBe(201);
 }

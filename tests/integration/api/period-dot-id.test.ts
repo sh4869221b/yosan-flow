@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
 import { createFixture } from "./periods-fixture";
+import { callRoute } from "./route-event-fixture";
 
 it.each([".", ".."])("rejects creation of period %s", async (id) => {
   const fixture = createFixture();
-  const create = await fixture.createPeriod({
+  const create = await callRoute(fixture.createPeriod, {
+    params: {},
     request: new Request("http://localhost/api/periods", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -14,7 +16,7 @@ it.each([".", ".."])("rejects creation of period %s", async (id) => {
         budgetYen: 1000,
       }),
     }),
-  } as Parameters<typeof fixture.createPeriod>[0]);
+  });
   expect(create.status).toBe(400);
   expect(await create.json()).toMatchObject({
     error: { code: "INVALID_PERIOD_ID" },

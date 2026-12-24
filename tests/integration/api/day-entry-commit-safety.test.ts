@@ -13,6 +13,7 @@ import {
 } from "../../migrations/database";
 import { readMigrations } from "../../migrations/history";
 import { createSqliteD1 } from "../../migrations/sqlite-d1";
+import { callRoute } from "./route-event-fixture";
 
 const periodId = "period-1";
 const date = "2026-11-15";
@@ -69,7 +70,7 @@ describe("day entry commit safety through the API and SQLite", () => {
         handler: ReturnType<typeof createHandler>,
         inputYen = 300,
       ) =>
-        handler({
+        callRoute(handler, {
           params: { periodId, date },
           request: new Request("http://localhost/day-entry", {
             method,
@@ -79,7 +80,7 @@ describe("day entry commit safety through the API and SQLite", () => {
             },
             body: JSON.stringify({ inputYen, memo: "  lunch " }),
           }),
-        } as Parameters<typeof handler>[0]);
+        });
       const withFailedSummary = createHandler({
         services: {
           ...services,
@@ -205,13 +206,13 @@ describe("day entry commit safety through the API and SQLite", () => {
         now: () => new Date(now.getTime() + 1000),
       }),
     }).PATCH;
-    const edited = editor({
+    const edited = callRoute(editor, {
       params: issued,
       request: new Request("http://localhost/history", {
         method: "PATCH",
         body: JSON.stringify({ inputYen: 777 }),
       }),
-    } as Parameters<typeof editor>[0]);
+    });
 
     const totals = () => sqlite.prepare("SELECT * FROM daily_totals").all();
     await batch.entered;

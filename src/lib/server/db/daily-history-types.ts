@@ -27,11 +27,12 @@ export type InsertDailyHistoryInput = {
   createdAt: string;
 };
 
-export type DailyHistoryTransaction = DatabaseTransaction<
-  unknown,
-  unknown,
-  DailyHistoryRecord
->;
+export type DailyHistoryTransaction = {
+  state: Pick<
+    DatabaseTransaction<unknown, unknown, DailyHistoryRecord>["state"],
+    "dailyOperationHistories"
+  >;
+};
 
 export interface DailyHistoryRepository {
   findHistoryById(
