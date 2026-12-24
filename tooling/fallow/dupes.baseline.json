@@ -3,19 +3,12 @@
   "clone_groups": [
     "tests/e2e/period-boundary-confirmation-adversarial-scenarios.ts:69-76|tests/e2e/period-boundary-confirmation-helpers.ts:181-188",
     "tests/integration/api/period-boundary-update-validation-scenarios.ts:115-122|tests/integration/api/period-boundary-update-validation-scenarios.ts:194-201",
-    "src/lib/components/dashboard/BudgetPeriodForm.svelte:93-104|src/lib/components/dashboard/PeriodRangeForm.svelte:156-170",
     "tests/integration/api/period-boundary-update-validation-scenarios.ts:199-206|tests/integration/api/period-boundary-update-validation-scenarios.ts:96-103"
   ],
-  "clone_fingerprints": [
-    "dup:ec9ac1d8:2",
-    "dup:ab1a7a8a:2",
-    "dup:30827980:2",
-    "dup:c36292d6:2"
-  ],
+  "clone_fingerprints": ["dup:ec9ac1d8:2", "dup:ab1a7a8a:2", "dup:c36292d6:2"],
   "normalized_clone_fingerprints": [
     "dup:8fbd6f4e:2",
     "dup:57538b8b:2",
-    "dup:8db79862:2",
     "dup:b4382eca:2"
   ]
 }

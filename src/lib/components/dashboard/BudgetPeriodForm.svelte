@@ -1,6 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
   import "./period-settings-form.css";
+  import {
+    captureSettingsFocus,
+    focusInView,
+    restoreSettingsFocus,
+    type SettingsFocusIntent,
+  } from "./period-settings-focus.ts";
   import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
   import { Button } from "#lib/components/ui/button/index.ts";
   import { Input } from "#lib/components/ui/input/index.ts";
@@ -51,20 +57,12 @@
   let form: HTMLFormElement | undefined = $state();
   let input: HTMLInputElement | null = $state(null);
   let heading: HTMLHeadingElement | undefined = $state();
-  let focusIntent = $state<{
-    periodId: string | null;
-    source: HTMLElement | null;
-  } | null>(null);
-
-  function focus(element: HTMLElement | undefined | null): void {
-    element?.focus();
-    element?.scrollIntoView({ block: "nearest" });
-  }
+  let focusIntent = $state.raw<SettingsFocusIntent | null>(null);
 
   function reset(): void {
     focusIntent = null;
     onreset();
-    focus(input);
+    focusInView(input);
   }
 
   $effect(() => {
@@ -75,7 +73,7 @@
       return;
     }
     if (saving || loading) return;
-    const failed = serverError || settingChanged;
+    const failed = Boolean(serverError || settingChanged);
     const target = validationError
       ? input
       : failed
@@ -90,19 +88,16 @@
     void tick().then(() => {
       if (focusIntent !== intent) return;
       focusIntent = null;
-      if (!visible || selectedPeriodId !== intent.periodId || disabled) return;
-      const active = document.activeElement;
-      if (
-        !failed ||
-        active === document.body ||
-        active === intent.source ||
-        active?.matches(":disabled")
-      ) {
-        focus(target?.isConnected ? target : heading);
-      }
-      form
-        ?.querySelector("[role='alert']")
-        ?.scrollIntoView({ block: "nearest" });
+      restoreSettingsFocus(
+        { intent, failed, target },
+        {
+          selectedPeriodId,
+          visible,
+          disabled,
+          heading,
+          alert: form?.querySelector("[role='alert']"),
+        },
+      );
     });
   });
 
@@ -110,12 +105,7 @@
     event.preventDefault();
     focusIntent = null;
     if (disabled || !dirty || settingChanged) return;
-    const active = document.activeElement;
-    focusIntent = {
-      periodId: selectedPeriodId,
-      source:
-        active instanceof HTMLElement && form?.contains(active) ? active : null,
-    };
+    focusIntent = captureSettingsFocus(selectedPeriodId, form);
     onsubmit();
   }
 </script>
