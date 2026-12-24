@@ -50,8 +50,10 @@
 </div>
 
 <div
-  class="pace-details border-t border-border"
-  class:with-total={pace.totalAdjustmentYen > 0}
+  class={[
+    "pace-details border-t border-border",
+    { "with-total": pace.totalAdjustmentYen > 0 },
+  ]}
 >
   <p data-testid="food-pace-status">
     <span>状態</span>

@@ -52,15 +52,17 @@
 
 {#snippet calendarDay(date: string | null)}
   {#if date}
-    {@const row = rowsByDate.get(date)}
+    {const row = $derived(rowsByDate.get(date))}
     {#if row}
-      {@const selected = selectedDate === date}
-      {@const presentation = buildCalendarDayPresentation({
-        row,
-        today,
-        selected,
-        disabled,
-      })}
+      {const selected = $derived(selectedDate === date)}
+      {const presentation = $derived(
+        buildCalendarDayPresentation({
+          row,
+          today,
+          selected,
+          disabled,
+        }),
+      )}
       <button
         type="button"
         data-testid={`calendar-day-${date}`}
@@ -73,9 +75,11 @@
         aria-pressed={presentation.isSelected}
         aria-disabled={presentation.isDisabled}
         aria-describedby={disabled ? disabledDescriptionId : undefined}
-        class:today={row.label === "today"}
-        class:spent={row.usedYen > 0}
-        class:selected={presentation.isSelected}
+        class={{
+          today: row.label === "today",
+          spent: row.usedYen > 0,
+          selected: presentation.isSelected,
+        }}
       >
         <span class="date-number">{Number(date.slice(8, 10))}</span>
         <span class="used" data-testid={`used-${date}`}>
