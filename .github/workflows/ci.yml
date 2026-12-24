@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Keep this count aligned with the stable check names and shard inventory.
+env:
+  E2E_SHARD_COUNT: 2
+
 jobs:
   changes:
     name: Classify PR changes
@@ -267,7 +271,7 @@ jobs:
           key: e2e-font-v1-${{ hashFiles('tooling/ci/container/font.json') }}
 
       - name: E2E tests on Ubuntu
-        run: bash scripts/e2e-linux.sh --shard=${{ env.E2E_SHARD }}/2
+        run: bash scripts/e2e-linux.sh --shard=${{ env.E2E_SHARD }}/${{ env.E2E_SHARD_COUNT }}
 
       - name: Upload E2E diagnostics
         if: ${{ failure() }}
@@ -338,26 +342,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p .tmp-e2e-summary
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > .tmp-e2e-summary/jobs.json
-          summary_status=0
-          for shard in 1 2; do
-            artifact_name="e2e-timing-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-shard-$shard"
-            if artifact_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq ".artifacts[] | select(.name == \"$artifact_name\") | .id"); then
-              if [ -n "$artifact_id" ]; then
-                if ! gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir ".tmp-e2e-summary/shard-$shard"; then
-                  summary_status=1
-                fi
-              fi
-            else
-              summary_status=1
-            fi
-            if ! node scripts/e2e-summary.ts --report ".tmp-e2e-summary/shard-$shard/test-results/results.json" --timing ".tmp-e2e-summary/shard-$shard/.tmp-e2e-timing.json" --jobs .tmp-e2e-summary/jobs.json --job-name "E2E tests (shard $shard/2)" | tee -a "$GITHUB_STEP_SUMMARY"; then
-              summary_status=1
-            fi
-          done
-          exit "$summary_status"
+        run: bash scripts/e2e-ci-summary.sh "E2E tests"
 
   quality:
     name: Quality checks

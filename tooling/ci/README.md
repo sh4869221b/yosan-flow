@@ -51,6 +51,11 @@ The shard commands, independent runners/D1 stores, `workers: 1`,
 `fullyParallel: false`, reset contract, retry setting, and test inventory are
 unchanged. Neither shard cancels the other on failure.
 
+Both workflows use `E2E_SHARD_COUNT` for the runtime shard denominator and
+the shared `scripts/e2e-ci-summary.sh` collector. Keep the explicit CI job IDs,
+check names, manual matrix and Quality dependencies aligned with that count;
+`tests/unit/ci-e2e-summary.test.ts` checks these contracts and the artifact names.
+
 The timing summary records the intentional docs-only skip without downloading
 nonexistent artifacts. For other outcomes it retains the existing JSON/timing/job
 summary path, including failure diagnostics. Missing reports on cancelled runs
@@ -84,7 +89,7 @@ invent what the cancelled tests would have taken to finish.
 
 ## Reproduction and failure investigation
 
-Run `pnpm exec vitest run tests/unit/ci-changes.test.ts tests/unit/fallow-ci-policy.test.ts`
+Run `pnpm exec vitest run tests/unit/ci-changes.test.ts tests/unit/fallow-ci-policy.test.ts tests/unit/ci-e2e-summary.test.ts`
 for the real-Git fixtures, NUL parser controls and shell-executed aggregate truth
 table. Then run the repository's complete local/CI checks. To reproduce a diff:
 
@@ -94,6 +99,11 @@ CI_EVENT_NAME=pull_request CI_BASE_SHA=<40-character-base> CI_HEAD_SHA=<40-chara
   node scripts/ci-changes.ts
 ```
 
+The timing collector is exercised locally with a temporary, fixture-only `gh`
+command in the unit test above: both shard reports, a missing artifact or failed
+download, and malformed data are covered without real GitHub requests. To render
+saved JSON evidence directly, use `node scripts/e2e-summary.ts --report <report.json>
+--timing <timing.json> --jobs <jobs.json> --job-name "E2E tests (shard 1/2)"`.
 Use fresh output files. Inspect the classifier logs first on a classification
 failure, then verify checkout depth, both immutable event commits and the unique
 merge base. Do not override `docs_only` or weaken Quality to work around errors.
