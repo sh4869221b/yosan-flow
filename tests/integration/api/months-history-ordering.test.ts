@@ -5,6 +5,7 @@ import { createD1ApiServices } from "#lib/server/services/api-services/d1.ts";
 import { GET as dayHistoryDefaultRoute } from "../../../src/routes/api/periods/[periodId]/days/[date]/history/+server";
 import { PATCH as dayHistoryPatchDefaultRoute } from "../../../src/routes/api/periods/[periodId]/days/[date]/history/[historyId]/+server";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
+import { callRoute } from "./route-event-fixture";
 
 describe("period daily history ordering", () => {
   it("returns period-scoped daily history in stable D1 ordering", async () => {
@@ -59,13 +60,13 @@ describe("period daily history ordering", () => {
     );
 
     const batch = vi.spyOn(fakeDb, "batch");
-    const historyResponse = await dayHistoryDefaultRoute({
+    const historyResponse = await callRoute(dayHistoryDefaultRoute, {
       params: { periodId: "p-history", date: "2026-04-20" },
       request: new Request(
         "http://localhost/api/periods/p-history/days/2026-04-20/history",
         { method: "GET" },
       ),
-    } as any);
+    });
     expect(historyResponse.status).toBe(200);
     expect(batch).toHaveBeenCalledTimes(1);
     expect(batch.mock.calls[0][0]).toHaveLength(2);
@@ -127,7 +128,7 @@ describe("period daily history ordering", () => {
       }),
     );
 
-    const patchResponse = await dayHistoryPatchDefaultRoute({
+    const patchResponse = await callRoute(dayHistoryPatchDefaultRoute, {
       params: {
         periodId: "p-history-rowid",
         date: "2026-04-20",
@@ -141,7 +142,7 @@ describe("period daily history ordering", () => {
           body: JSON.stringify({ inputYen: 1200 }),
         },
       ),
-    } as any);
+    });
 
     expect(patchResponse.status).toBe(200);
     await expect(patchResponse.json()).resolves.toMatchObject({

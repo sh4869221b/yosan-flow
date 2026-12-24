@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import { createFixture } from "./periods-fixture";
+import { callRoute } from "./route-event-fixture";
 
 describe("period API validation", () => {
   it("returns errors for invalid or missing history mutations", async () => {
@@ -14,7 +15,7 @@ describe("period API validation", () => {
       }),
     );
 
-    const invalidAmountResponse = await fixture.mutateHistory.PATCH({
+    const invalidAmountResponse = await callRoute(fixture.mutateHistory.PATCH, {
       params: {
         periodId: "p-history-errors",
         date: "2026-04-20",
@@ -28,10 +29,10 @@ describe("period API validation", () => {
           body: JSON.stringify({ inputYen: -1 }),
         },
       ),
-    } as any);
+    });
     expect(invalidAmountResponse.status).toBe(400);
 
-    const missingResponse = await fixture.mutateHistory.DELETE({
+    const missingResponse = await callRoute(fixture.mutateHistory.DELETE, {
       params: {
         periodId: "p-history-errors",
         date: "2026-04-20",
@@ -41,7 +42,7 @@ describe("period API validation", () => {
         "http://localhost/api/periods/p-history-errors/days/2026-04-20/history/missing-history",
         { method: "DELETE" },
       ),
-    } as any);
+    });
     expect(missingResponse.status).toBe(404);
     await expect(missingResponse.json()).resolves.toMatchObject({
       error: { code: "HISTORY_NOT_FOUND" },
@@ -51,7 +52,7 @@ describe("period API validation", () => {
   it("returns 404 when updating a missing period", async () => {
     const fixture = createFixture();
 
-    const response = await fixture.updatePeriod({
+    const response = await callRoute(fixture.updatePeriod, {
       params: { periodId: "missing-period" },
       request: new Request("http://localhost/api/periods/missing-period", {
         method: "PUT",
@@ -62,7 +63,7 @@ describe("period API validation", () => {
           budgetYen: 100000,
         }),
       }),
-    } as any);
+    });
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toMatchObject({
@@ -90,7 +91,8 @@ describe("period API validation", () => {
       }),
     );
 
-    const overlapResponse = await fixture.createPeriod({
+    const overlapResponse = await callRoute(fixture.createPeriod, {
+      params: {},
       request: new Request("http://localhost/api/periods", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -101,7 +103,7 @@ describe("period API validation", () => {
           budgetYen: 100000,
         }),
       }),
-    } as any);
+    });
     expect(overlapResponse.status).toBe(400);
     await expect(overlapResponse.json()).resolves.toMatchObject({
       error: { code: "PERIOD_OVERLAP" },
@@ -113,14 +115,14 @@ describe("period API validation", () => {
       budgetYen: 100000,
     };
     const putPeriod = (periodId: string, body: object) =>
-      fixture.updatePeriod({
+      callRoute(fixture.updatePeriod, {
         params: { periodId },
         request: new Request(`http://localhost/api/periods/${periodId}`, {
           method: "PUT",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
         }),
-      } as any);
+      });
     const preview = await putPeriod("p-a", shortening);
     expect(preview.status).toBe(409);
     const previewBody = (await preview.json()) as {
@@ -162,7 +164,7 @@ describe("period API validation", () => {
       }),
     );
 
-    const addResponse = await fixture.addDay({
+    const addResponse = await callRoute(fixture.addDay, {
       params: { periodId: "p-shrink", date: "2026-05-19" },
       request: new Request(
         "http://localhost/api/periods/p-shrink/days/2026-05-19/add",
@@ -172,10 +174,10 @@ describe("period API validation", () => {
           body: JSON.stringify({ inputYen: 500 }),
         },
       ),
-    } as any);
+    });
     expect(addResponse.status).toBe(200);
 
-    const response = await fixture.updatePeriod({
+    const response = await callRoute(fixture.updatePeriod, {
       params: { periodId: "p-shrink" },
       request: new Request("http://localhost/api/periods/p-shrink", {
         method: "PUT",
@@ -186,7 +188,7 @@ describe("period API validation", () => {
           budgetYen: 100000,
         }),
       }),
-    } as any);
+    });
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({

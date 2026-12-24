@@ -8,6 +8,7 @@ import {
 import { GET as periodGetDefaultRoute } from "../../../src/routes/api/periods/[periodId]/+server";
 import { POST as dayAddDefaultRoute } from "../../../src/routes/api/periods/[periodId]/days/[date]/add/+server";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
+import { callRoute } from "./route-event-fixture";
 
 describe("period API default routes", () => {
   it("uses cloudflare:workers env.DB backed adapter path", async () => {
@@ -15,9 +16,10 @@ describe("period API default routes", () => {
     const fakeDb = createPeriodAwareD1Fake(preparedSql);
     cloudflareRuntime.env = { DB: fakeDb };
 
-    const response = await periodsGetDefaultRoute({
+    const response = await callRoute(periodsGetDefaultRoute, {
+      params: {},
       request: new Request("http://localhost/api/periods", { method: "GET" }),
-    } as any);
+    });
 
     expect(response.status).toBe(200);
     expect(
@@ -41,7 +43,7 @@ describe("period API default routes", () => {
     });
 
     for (const inputYen of [1000, 2500]) {
-      const response = await dayAddDefaultRoute({
+      const response = await callRoute(dayAddDefaultRoute, {
         params: { periodId: "p-add", date: "2026-04-20" },
         request: new Request(
           "http://localhost/api/periods/p-add/days/2026-04-20/add",
@@ -54,16 +56,16 @@ describe("period API default routes", () => {
             body: JSON.stringify({ inputYen }),
           },
         ),
-      } as any);
+      });
       expect(response.status).toBe(200);
     }
 
-    const periodResponse = await periodGetDefaultRoute({
+    const periodResponse = await callRoute(periodGetDefaultRoute, {
       params: { periodId: "p-add" },
       request: new Request("http://localhost/api/periods/p-add", {
         method: "GET",
       }),
-    } as any);
+    });
     expect(periodResponse.status).toBe(200);
     await expect(periodResponse.json()).resolves.toMatchObject({
       plannedTotalYen: 3500,
@@ -84,12 +86,13 @@ async function createPeriod(
   body: CreatePeriodBody,
 ): Promise<void> {
   cloudflareRuntime.env = { DB: db };
-  const response = await periodsPostDefaultRoute({
+  const response = await callRoute(periodsPostDefaultRoute, {
+    params: {},
     request: new Request("http://localhost/api/periods", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-  } as any);
+  });
   expect(response.status).toBe(201);
 }

@@ -12,6 +12,7 @@ import {
   seedPeriod,
 } from "./day-entry-fixture";
 import { createFixture } from "./periods-fixture";
+import { callRoute } from "./route-event-fixture";
 
 describe("day entry validation boundary", () => {
   it("does not revalidate trusted commands during add, overwrite, or history replay", async () => {
@@ -110,20 +111,20 @@ describe("day entry validation boundary", () => {
         body: JSON.stringify(body),
       });
 
-    const invalidAmount = await fixture.addDay({
+    const invalidAmount = await callRoute(fixture.addDay, {
       params,
       request: request({ inputYen: -1 }),
-    } as any);
+    });
     expect(invalidAmount.status).toBe(400);
-    const invalidMemo = await fixture.addDay({
+    const invalidMemo = await callRoute(fixture.addDay, {
       params,
       request: request({ inputYen: 1, memo: 12 }),
-    } as any);
+    });
     expect(invalidMemo.status).toBe(400);
-    const saved = await fixture.addDay({
+    const saved = await callRoute(fixture.addDay, {
       params,
       request: request({ inputYen: 1, memo: "  lunch  " }),
-    } as any);
+    });
     expect(saved.status).toBe(200);
     const histories = await runApiEffect(
       fixture.services.listHistoryByDate(DEFAULT_PERIOD_ID, DEFAULT_DATE),

@@ -139,19 +139,6 @@ export default defineConfig(
     },
   },
   {
-    files: [
-      "src/lib/server/db/daily-history-repository.ts",
-      "src/lib/server/db/daily-total-repository.ts",
-      "tests/e2e/helpers/db.ts",
-      "tests/integration/**/*.test.ts",
-    ],
-    rules: {
-      // Drizzle/D1 adapters and integration fakes cross intentionally untyped
-      // query boundaries; keep this exception limited to the listed files.
-      "@typescript-eslint/no-explicit-any": "off",
-    },
-  },
-  {
     files: ["**/*.svelte", "**/*.svelte.ts", "**/*.svelte.js"],
     rules: {
       "svelte/require-each-key": "error",

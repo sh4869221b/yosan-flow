@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFixture } from "./periods-fixture";
+import { callRoute } from "./route-event-fixture";
 
 const valid = {
   id: "existing",
@@ -23,20 +24,23 @@ describe("period request input boundary", () => {
     async (invalid, code) => {
       const fixture = createFixture();
       const post = (body: unknown) =>
-        fixture.createPeriod({
+        callRoute(fixture.createPeriod, {
+          params: {},
           request: new Request("http://localhost/api/periods", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
           }),
-        } as any);
+        });
       expect((await post(valid)).status).toBe(201);
       const response = await post({ ...valid, ...invalid });
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toMatchObject({ error: { code } });
-      const periods = (await (await fixture.listPeriods({} as any)).json()) as {
-        periods: unknown[];
-      };
+      const list = await callRoute(fixture.listPeriods, {
+        params: {},
+        request: new Request("http://localhost/api/periods"),
+      });
+      const periods = (await list.json()) as { periods: unknown[] };
       expect(periods.periods).toHaveLength(1);
       expect(periods.periods[0]).toMatchObject(valid);
     },
@@ -45,14 +49,14 @@ describe("period request input boundary", () => {
 
 it("rejects a reversed range on update at the request boundary", async () => {
   const fixture = createFixture();
-  const response = await fixture.updatePeriod({
+  const response = await callRoute(fixture.updatePeriod, {
     params: { periodId: valid.id },
     request: new Request("http://localhost/api/periods/existing", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...valid, startDate: "2026-06-01" }),
     }),
-  } as any);
+  });
   expect(response.status).toBe(400);
   await expect(response.json()).resolves.toMatchObject({
     error: { code: "INVALID_PERIOD_RANGE" },

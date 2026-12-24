@@ -10,6 +10,7 @@ import {
   PATCH as dayHistoryPatchDefaultRoute,
 } from "../../../src/routes/api/periods/[periodId]/days/[date]/history/[historyId]/+server";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
+import { callRoute } from "./route-event-fixture";
 
 describe("period daily history mutations", () => {
   it("rolls back daily total when batch history insert fails with duplicate id", async () => {
@@ -51,25 +52,25 @@ describe("period daily history mutations", () => {
       ),
     ).rejects.toThrow(/UNIQUE constraint failed/);
 
-    const periodResponse = await periodGetDefaultRoute({
+    const periodResponse = await callRoute(periodGetDefaultRoute, {
       params: { periodId: "p-atomicity" },
       request: new Request("http://localhost/api/periods/p-atomicity", {
         method: "GET",
       }),
-    } as any);
+    });
     expect(periodResponse.status).toBe(200);
     await expect(periodResponse.json()).resolves.toMatchObject({
       plannedTotalYen: 1000,
     });
 
     const getHistory = _createPeriodDayHistoryHandler({ services });
-    const historyResponse = await getHistory({
+    const historyResponse = await callRoute(getHistory, {
       params: { periodId: "p-atomicity", date: "2026-04-20" },
       request: new Request(
         "http://localhost/api/periods/p-atomicity/days/2026-04-20/history",
         { method: "GET" },
       ),
-    } as any);
+    });
     expect(historyResponse.status).toBe(200);
     const historyJson = (await historyResponse.json()) as {
       histories: unknown[];
@@ -111,7 +112,7 @@ describe("period daily history mutations", () => {
       }),
     );
 
-    const patchResponse = await dayHistoryPatchDefaultRoute({
+    const patchResponse = await callRoute(dayHistoryPatchDefaultRoute, {
       params: {
         periodId: "p-history-mutation-d1",
         date: "2026-04-20",
@@ -125,7 +126,7 @@ describe("period daily history mutations", () => {
           body: JSON.stringify({ inputYen: 1500, memo: "edited" }),
         },
       ),
-    } as any);
+    });
     expect(patchResponse.status).toBe(200);
     await expect(patchResponse.json()).resolves.toMatchObject({
       summary: { plannedTotalYen: 3500 },
@@ -141,7 +142,7 @@ describe("period daily history mutations", () => {
       ],
     });
 
-    const deleteResponse = await dayHistoryDeleteDefaultRoute({
+    const deleteResponse = await callRoute(dayHistoryDeleteDefaultRoute, {
       params: {
         periodId: "p-history-mutation-d1",
         date: "2026-04-20",
@@ -151,7 +152,7 @@ describe("period daily history mutations", () => {
         "http://localhost/api/periods/p-history-mutation-d1/days/2026-04-20/history/history-a",
         { method: "DELETE" },
       ),
-    } as any);
+    });
     expect(deleteResponse.status).toBe(200);
     await expect(deleteResponse.json()).resolves.toMatchObject({
       summary: { plannedTotalYen: 2000 },
@@ -182,7 +183,7 @@ describe("period daily history mutations", () => {
       }),
     );
 
-    const deleteResponse = await dayHistoryDeleteDefaultRoute({
+    const deleteResponse = await callRoute(dayHistoryDeleteDefaultRoute, {
       params: {
         periodId: "p-history-last-d1",
         date: "2026-04-20",
@@ -192,7 +193,7 @@ describe("period daily history mutations", () => {
         "http://localhost/api/periods/p-history-last-d1/days/2026-04-20/history/history-last",
         { method: "DELETE" },
       ),
-    } as any);
+    });
 
     expect(deleteResponse.status).toBe(200);
     await expect(deleteResponse.json()).resolves.toMatchObject({
@@ -200,7 +201,7 @@ describe("period daily history mutations", () => {
       histories: [],
     });
 
-    const shrinkResponse = await periodPutDefaultRoute({
+    const shrinkResponse = await callRoute(periodPutDefaultRoute, {
       params: { periodId: "p-history-last-d1" },
       request: new Request("http://localhost/api/periods/p-history-last-d1", {
         method: "PUT",
@@ -211,7 +212,7 @@ describe("period daily history mutations", () => {
           budgetYen: 100000,
         }),
       }),
-    } as any);
+    });
     expect(shrinkResponse.status).toBe(200);
   });
 });

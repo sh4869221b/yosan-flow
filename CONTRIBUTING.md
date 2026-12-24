@@ -561,8 +561,10 @@ Project rules for `.svelte`, `.svelte.ts` and `.svelte.js` files:
 
 Candidate-rule analysis required no runtime or component API changes. The only
 reactivity finding was that request-order Map (reported twice by the plugin).
-ESLint configuration comments also explain the existing TypeScript unused-variable
-replacement and the narrow Drizzle/D1 `no-explicit-any` exceptions. If an intentional
+The TypeScript unused-variable rule replaces the core rule. Keep
+`no-explicit-any` enabled in repositories and tests. Use `callRoute` or
+`createRouteEvent` from `tests/integration/api/route-event-fixture.ts` to pass
+a complete SvelteKit event to API handlers. If an intentional
 API or a false positive needs a future exception, keep it local, name the rule,
 explain the reason, and add regression coverage. Do not disable a rule globally to
 make CI pass.

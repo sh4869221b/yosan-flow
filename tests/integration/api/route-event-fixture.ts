@@ -60,3 +60,7 @@ export function createRouteEvent(input: RouteEventInput): RouteEvent {
     isRemoteRequest: false,
   } satisfies RouteEvent;
 }
+
+export function callRoute(handler: RequestHandler, input: RouteEventInput) {
+  return handler(createRouteEvent(input));
+}

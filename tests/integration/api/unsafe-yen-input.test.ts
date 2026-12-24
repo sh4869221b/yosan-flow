@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import { createFixture } from "./periods-fixture";
+import { callRoute } from "./route-event-fixture";
 
 describe("unsafe integer yen input", () => {
   it.each(["create", "update", "add", "overwrite", "history"] as const)(
@@ -19,17 +20,26 @@ describe("unsafe integer yen input", () => {
         date: period.startDate,
         historyId: "history-1",
       };
-      await fixture.addDay({
+      await callRoute(fixture.addDay, {
         params,
         request: new Request("http://localhost", {
           method: "POST",
           body: '{"inputYen":1000}',
         }),
-      } as any);
-      const before = await fixture.getPeriod({ params } as any);
-      const beforeBody = await before.json();
-      const historyBefore = await fixture.getHistory({ params } as any);
-      const historyBeforeBody = await historyBefore.json();
+      });
+      const periodUrl = `http://localhost/api/periods/${period.id}`;
+      const getPeriod = () =>
+        callRoute(fixture.getPeriod, {
+          params: { periodId: period.id },
+          request: new Request(periodUrl),
+        });
+      const getHistory = () =>
+        callRoute(fixture.getHistory, {
+          params: { periodId: period.id, date: period.startDate },
+          request: new Request(`${periodUrl}/days/${period.startDate}/history`),
+        });
+      const beforeBody = await (await getPeriod()).json();
+      const historyBeforeBody = await (await getHistory()).json();
 
       const handlers = {
         create: fixture.createPeriod,
@@ -46,7 +56,7 @@ describe("unsafe integer yen input", () => {
           : operation === "update"
             ? '{"startDate":"2026-04-20","endDate":"2026-05-19","budgetYen":9007199254740993}'
             : '{"inputYen":9007199254740993}';
-      const response = await handlers[operation]({
+      const response = await callRoute(handlers[operation], {
         params,
         request: new Request("http://localhost", {
           method:
@@ -58,16 +68,19 @@ describe("unsafe integer yen input", () => {
           headers: { "content-type": "application/json" },
           body,
         }),
-      } as any);
+      });
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toMatchObject({
         error: { code: "INVALID_AMOUNT" },
       });
-      const after = await fixture.getPeriod({ params } as any);
-      await expect(after.json()).resolves.toEqual(beforeBody);
-      const historyAfter = await fixture.getHistory({ params } as any);
-      await expect(historyAfter.json()).resolves.toEqual(historyBeforeBody);
-      const periods = await fixture.listPeriods({} as any);
+      await expect((await getPeriod()).json()).resolves.toEqual(beforeBody);
+      await expect((await getHistory()).json()).resolves.toEqual(
+        historyBeforeBody,
+      );
+      const periods = await callRoute(fixture.listPeriods, {
+        params: {},
+        request: new Request("http://localhost/api/periods"),
+      });
       await expect(periods.json()).resolves.toMatchObject({
         periods: [{ id: period.id }],
       });
