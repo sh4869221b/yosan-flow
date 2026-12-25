@@ -41,7 +41,7 @@
     "@cloudflare/vite-plugin": "2.2.3",
     "@playwright/test": "^1.66.1",
     "@sveltejs/adapter-cloudflare": "^10.0.2",
-    "@sveltejs/kit": "^3.6.0",
+    "@sveltejs/kit": "^3.7.0",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
