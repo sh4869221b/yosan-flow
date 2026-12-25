@@ -1,9 +1,30 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const repositoryRoot = resolve(import.meta.dirname, "../..");
-const eslint = new ESLint({ cwd: repositoryRoot });
+const uiAdapter = "src/lib/components/ui/adapter.ts";
+const outsideUi = [
+  "src/lib/components/ui-adapter.ts",
+  "src/lib/components/ui.ts",
+  "src/lib/components/ui-extra/adapter.ts",
+  "src/lib/dashboard/yen-input.ts",
+  "src/routes/adapter.ts",
+];
+// Keep the real typed rules for lintText, including exact paths used to
+// distinguish the UI directory from similarly named files and directories.
+const allowDefaultProject = [uiAdapter, ...outsideUi].filter(
+  (path) => !existsSync(resolve(repositoryRoot, path)),
+);
+const eslint = new ESLint({
+  cwd: repositoryRoot,
+  overrideConfig: {
+    languageOptions: {
+      parserOptions: { projectService: { allowDefaultProject } },
+    },
+  },
+});
 const componentPath = "src/lib/components/PeriodCalendar.svelte";
 
 const imports = [
@@ -95,21 +116,12 @@ describe("shared UI import boundary", () => {
     "allows a %s only within the shared UI directory",
     async (_name, source) => {
       expect(
-        await boundaryMessages(
-          source("bits-ui/dialog"),
-          "src/lib/components/ui/adapter.ts",
-        ),
+        await boundaryMessages(source("bits-ui/dialog"), uiAdapter),
       ).toEqual([]);
     },
   );
 
-  it.each([
-    "src/lib/components/ui-adapter.ts",
-    "src/lib/components/ui.ts",
-    "src/lib/components/ui-extra/adapter.ts",
-    "src/lib/dashboard/yen-input.ts",
-    "src/routes/adapter.ts",
-  ])("keeps %s outside the exception", async (filePath) => {
+  it.each(outsideUi)("keeps %s outside the exception", async (filePath) => {
     expect(
       await boundaryMessages('export * from "bits-ui";', filePath),
     ).toHaveLength(1);
