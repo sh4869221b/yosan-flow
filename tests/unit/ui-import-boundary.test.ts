@@ -1,12 +1,8 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const repositoryRoot = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../..",
-);
+const repositoryRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: repositoryRoot });
 const componentPath = "src/lib/components/PeriodCalendar.svelte";
 

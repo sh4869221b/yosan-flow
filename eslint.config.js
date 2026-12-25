@@ -1,26 +1,34 @@
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import svelte from "eslint-plugin-svelte";
 import ts from "typescript-eslint";
 
 export default defineConfig(
+  globalIgnores([
+    ".svelte-kit/",
+    "build/",
+    "node_modules/",
+    ".wrangler/",
+    "**/.cloudflare/",
+    ".tmp-pr-worker.js",
+    ".tmp-*/",
+    "coverage/",
+    "test-results/",
+    "playwright-report/",
+  ]),
+  ts.configs.recommended,
+  svelte.configs.recommended,
+  svelte.configs.prettier,
   {
-    ignores: [
-      ".svelte-kit/",
-      "build/",
-      "node_modules/",
-      ".wrangler/",
-      "**/.cloudflare/",
-      ".tmp-pr-worker.js",
-      ".tmp-*/",
-      "coverage/",
-      "test-results/",
-      "playwright-report/",
-    ],
+    files: ["src/**/*.ts", "src/**/*.svelte", "tests/unit/**/*.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        extraFileExtensions: [".svelte"],
+      },
+    },
+    rules: { "@typescript-eslint/no-deprecated": "error" },
   },
-  ...ts.configs.recommended,
-  ...svelte.configs["flat/recommended"],
-  ...svelte.configs["flat/prettier"],
   {
     languageOptions: {
       ecmaVersion: "latest",
@@ -143,7 +151,7 @@ export default defineConfig(
     rules: {
       "svelte/require-each-key": "error",
       "svelte/button-has-type": "error",
-      // Already enforced by flat/recommended; retain error severity rather than
+      // Already enforced by the recommended preset; retain error severity rather than
       // weakening existing checks to the warning level proposed in #234.
       "svelte/no-unused-props": "error",
       // The Svelte-aware replacement preserves $props/$derived declarations.

@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const testDirectory = dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = resolve(testDirectory, "../..");
+const repositoryRoot = resolve(import.meta.dirname, "../..");
 const pureLocLimit = 250;
 
 const budgetSummaryModules = [

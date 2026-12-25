@@ -1,14 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const repositoryRoot = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../..",
-);
+const repositoryRoot = resolve(import.meta.dirname, "../..");
 const componentPath = "src/lib/components/PeriodCalendar.svelte";
 const eslint = new ESLint({ cwd: repositoryRoot });
 
@@ -70,6 +66,25 @@ describe("static analysis policy", () => {
       </button>
     `);
     expect(result.messages).toEqual([]);
+  });
+
+  it.each([
+    [
+      "src/lib/server/validation/month.ts",
+      'import { json } from "@sveltejs/kit"; export const response = json({});',
+    ],
+    [
+      "tests/unit/domain-date-parity.test.ts",
+      'import { expect } from "vitest"; expect(() => {}).toThrowError();',
+    ],
+  ])("rejects deprecated APIs in %s", async (filePath, source) => {
+    const [result] = await eslint.lintText(source, { filePath });
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({
+        ruleId: "@typescript-eslint/no-deprecated",
+        severity: 2,
+      }),
+    );
   });
 
   it("retains core prefer-const for ordinary TypeScript", async () => {
