@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { isReadonlyObject, isString } from "effect/Predicate";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 
 type PeriodStatus = "active" | "closed";
@@ -65,14 +66,6 @@ type JsonObject = Readonly<Record<string, unknown>>;
 
 const confirmationErrorCode = "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED";
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value != null && !Array.isArray(value);
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === "string";
-}
-
 function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -82,7 +75,7 @@ function parseStatus(value: unknown): PeriodStatus | null {
 }
 
 function parseSnapshot(value: unknown): PeriodSnapshot | null {
-  if (!isObject(value)) return null;
+  if (!isReadonlyObject(value)) return null;
   const status = parseStatus(value.status);
   if (
     !isString(value.id) ||
@@ -111,7 +104,7 @@ function parseSnapshot(value: unknown): PeriodSnapshot | null {
 
 function parseAfter(value: unknown): PeriodBoundaryAfter | null {
   if (
-    !isObject(value) ||
+    !isReadonlyObject(value) ||
     !isString(value.id) ||
     !isString(value.startDate) ||
     !isString(value.endDate) ||
@@ -128,7 +121,7 @@ function parseAfter(value: unknown): PeriodBoundaryAfter | null {
 }
 
 function parseProposalSide(value: unknown) {
-  if (!isObject(value)) return null;
+  if (!isReadonlyObject(value)) return null;
   const before = parseSnapshot(value.before);
   const after = parseAfter(value.after);
   return before == null || after == null ? null : { before, after };
@@ -148,7 +141,7 @@ function validProposalSides(
 }
 
 function parseProposal(value: unknown): PeriodBoundaryUpdateProposal | null {
-  if (!isObject(value) || !isString(value.editedPeriodId)) return null;
+  if (!isReadonlyObject(value) || !isString(value.editedPeriodId)) return null;
   const previous = parseProposalSide(value.previous);
   const next = parseProposalSide(value.next);
   if (
@@ -169,7 +162,7 @@ function hasNumberFields(
 
 function isFoodPace(value: unknown): boolean {
   return (
-    isObject(value) &&
+    isReadonlyObject(value) &&
     (value.status === "bonus" ||
       value.status === "adjustment" ||
       value.status === "on_track") &&
@@ -187,7 +180,7 @@ function isFoodPace(value: unknown): boolean {
 
 function isDailyRow(value: unknown): boolean {
   return (
-    isObject(value) &&
+    isReadonlyObject(value) &&
     isString(value.date) &&
     (value.label === "today" || value.label === "planned") &&
     isNumber(value.usedYen) &&
@@ -198,7 +191,7 @@ function isDailyRow(value: unknown): boolean {
 
 function isPeriodSummary(value: unknown): value is PeriodSummary {
   return (
-    isObject(value) &&
+    isReadonlyObject(value) &&
     isString(value.periodId) &&
     isString(value.startDate) &&
     isString(value.endDate) &&
@@ -222,7 +215,7 @@ function isPeriodSummary(value: unknown): value is PeriodSummary {
 }
 
 function parseError(body: unknown, fallback: string) {
-  if (!isObject(body) || !isObject(body.error)) {
+  if (!isReadonlyObject(body) || !isReadonlyObject(body.error)) {
     return { kind: "error", code: null, message: fallback } as const;
   }
   return {
@@ -236,9 +229,9 @@ function parseSavedWithoutSummary(
   body: unknown,
 ): PeriodUpdateApiOutcome | null {
   if (
-    !isObject(body) ||
+    !isReadonlyObject(body) ||
     body.summary !== null ||
-    !isObject(body.summaryError) ||
+    !isReadonlyObject(body.summaryError) ||
     body.summaryError.code !== "YEN_TOTAL_OUT_OF_RANGE" ||
     !isString(body.summaryError.message)
   )
@@ -266,8 +259,8 @@ function parseBody(
   }
   if (
     response.status === 409 &&
-    isObject(body) &&
-    isObject(body.error) &&
+    isReadonlyObject(body) &&
+    isReadonlyObject(body.error) &&
     body.error.code === confirmationErrorCode
   ) {
     const proposal = parseProposal(body.proposal);

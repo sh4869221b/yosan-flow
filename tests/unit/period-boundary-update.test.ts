@@ -167,12 +167,12 @@ describe("period boundary update decision", () => {
     };
     expect(() =>
       decidePeriodBoundaryUpdate({ ...input, predecessor: null }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({ code: "PERIOD_PREDECESSOR_NOT_FOUND" }),
     );
     expect(() =>
       decidePeriodBoundaryUpdate({ ...input, predecessorSuccessors: [] }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({ code: "PERIOD_PREDECESSOR_NOT_FOUND" }),
     );
     expect(() =>
@@ -180,26 +180,20 @@ describe("period boundary update decision", () => {
         ...input,
         predecessorSuccessors: [successor, { ...successor, id: "other" }],
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: "PERIOD_MULTIPLE_SUCCESSORS" }),
-    );
+    ).toThrow(expect.objectContaining({ code: "PERIOD_MULTIPLE_SUCCESSORS" }));
     expect(() =>
       decidePeriodBoundaryUpdate({
         ...input,
         predecessor: { ...target, endDate: "2026-07-19" },
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }),
-    );
+    ).toThrow(expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }));
     expect(() =>
       decidePeriodBoundaryUpdate({
         target,
         successors: [{ ...successor, predecessorPeriodId: null }],
         requested,
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }),
-    );
+    ).toThrow(expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }));
   });
 
   it("rejects multiple or invalid successors", () => {
@@ -215,7 +209,7 @@ describe("period boundary update decision", () => {
         successors: [successor, secondSuccessor],
         requested,
       }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({
         code: "PERIOD_MULTIPLE_SUCCESSORS",
         message: "後続の予算期間が複数存在するため、変更できません。",
@@ -227,16 +221,14 @@ describe("period boundary update decision", () => {
         successors: [brokenSuccessor],
         requested: { ...requested, endDate: "2026-07-22" },
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }),
-    );
+    ).toThrow(expect.objectContaining({ code: "PERIOD_CONTINUITY_VIOLATION" }));
     expect(() =>
       decidePeriodBoundaryUpdate({
         target,
         successors: [tooShortSuccessor],
         requested,
       }),
-    ).toThrowError(expect.objectContaining({ code: "INVALID_PERIOD_RANGE" }));
+    ).toThrow(expect.objectContaining({ code: "INVALID_PERIOD_RANGE" }));
   });
 
   it("exposes the stable boundary error contracts", () => {

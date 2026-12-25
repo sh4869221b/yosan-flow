@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import type { TracingAdapter } from "#lib/server/observability/tracing.ts";
 import { getRequestTracing } from "#lib/server/observability/tracing-workers.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
@@ -33,7 +33,7 @@ async function buildHistoryMutationResponse(
     runApiEffect(getPeriodSummaryFromServices(services, periodId, tracing)),
     runApiEffect(services.listHistoryByDate(periodId, date)),
   ]);
-  return json({
+  return Response.json({
     summary,
     histories,
   });

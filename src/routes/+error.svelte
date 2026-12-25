@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { refreshAll } from "$app/navigation";
   import { page } from "$app/state";
-  import { resolve } from "$app/paths";
   import { Button } from "#lib/components/ui/button/index.ts";
   import * as Card from "#lib/components/ui/card/index.ts";
   import "#lib/components/dashboard/dashboard-shell.css";
@@ -17,18 +16,9 @@
   async function retry(): Promise<void> {
     if (retrying) return;
     retrying = true;
-    // An unmatched URL may not be in the generated path union. Resolve it as
-    // a literal pathname after removing the base and leading slash. The dot
-    // prefix keeps even a second leading slash out of route-ID mode.
-    const prefix = resolve("/").replace(/\/$/, "");
-    const retryPath =
-      `./${page.url.pathname.slice(prefix.length).replace(/^\//, "")}${page.url.search}${page.url.hash}` as "";
     try {
-      await goto(resolve(retryPath), {
-        refreshAll: true,
-        reset: false,
-        replace: true,
-      });
+      // Retry the current load without reconstructing an unmatched pathname.
+      await refreshAll();
       focusHeading(
         "#selected-period-heading, #empty-period-heading, #page-error-heading",
       );

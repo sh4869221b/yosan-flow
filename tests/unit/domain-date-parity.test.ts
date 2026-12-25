@@ -21,7 +21,7 @@ describe("shared domain calendar-date contract", () => {
   ])("rejects invalid input dates at the boundary: %j", (date) => {
     const message = `Invalid date: ${date}`;
     expect(() => assertValidDate(date)).toThrow(message);
-    expect(() => parseDate(date)).toThrowError(
+    expect(() => parseDate(date)).toThrow(
       expect.objectContaining({ code: "INVALID_DATE" }),
     );
   });

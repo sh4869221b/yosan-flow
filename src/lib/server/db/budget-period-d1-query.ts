@@ -19,7 +19,7 @@ export async function findD1BudgetPeriodById(
   database: D1Database,
   id: string,
 ): Promise<BudgetPeriodRecord | null> {
-  const [row] = await buildD1BudgetPeriodByIdQuery(database, id).all();
+  const row = await buildD1BudgetPeriodByIdQuery(database, id).get();
   return row ? toBudgetPeriodRecord(row) : null;
 }
 

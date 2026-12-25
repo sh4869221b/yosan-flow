@@ -9,7 +9,7 @@
   import "#lib/components/dashboard/dashboard-shell.css";
   import DayEntryModal from "#lib/components/DayEntryModal.svelte";
   import type { DayEntryCloseReason } from "#lib/dashboard/controller-types.ts";
-  import type { PageData } from "./$types";
+  import type { PageProps } from "./$types";
 
   type DayEntryOrigin = {
     readonly date: string;
@@ -17,7 +17,7 @@
     readonly periodId: string;
   };
 
-  let { data }: { data: PageData } = $props();
+  let { data }: PageProps = $props();
   const controller = createDashboardPageController(() => data);
   let dayEntryOrigin = $state<DayEntryOrigin | null>(null);
   let hydrated = $state(false);

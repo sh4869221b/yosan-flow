@@ -202,13 +202,13 @@ export async function rejectD1BudgetPeriodWrite(
   );
   assertPeriodHasNoOverlap(periods, input);
   if (kind === "update") {
-    const [totals, histories] = await Promise.all([
-      outsideEntries(database, daily_totals, input).limit(1).all(),
+    const [total, history] = await Promise.all([
+      outsideEntries(database, daily_totals, input).limit(1).get(),
       outsideEntries(database, daily_operation_histories_v2, input)
         .limit(1)
-        .all(),
+        .get(),
     ]);
-    if (totals.length || histories.length) {
+    if (total || history) {
       throw new PeriodValidationError(
         "PERIOD_HAS_OUT_OF_RANGE_ENTRIES",
         `period ${input.id} has entries outside the updated range`,

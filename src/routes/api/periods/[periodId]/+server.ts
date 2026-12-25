@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import type { TracingAdapter } from "#lib/server/observability/tracing.ts";
 import { getRequestTracing } from "#lib/server/observability/tracing-workers.ts";
 import { runApiEffect, toEffectError } from "#lib/server/effect/runtime.ts";
@@ -38,7 +38,9 @@ export function _createPeriodGetHandler(
           dependencies.tracing,
         ),
       );
-      return json(summary, { headers: { "cache-control": "no-store" } });
+      return Response.json(summary, {
+        headers: { "cache-control": "no-store" },
+      });
     } catch (error) {
       if (!(error instanceof Error)) {
         return toApiErrorResponse(toEffectError(error));
@@ -82,7 +84,7 @@ export function _createPeriodPutHandler(
               context.operation = "period.boundary.propose";
               return {
                 errorCode: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
-                response: json(
+                response: Response.json(
                   {
                     error: PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR,
                     proposal: result.proposal,
@@ -99,7 +101,7 @@ export function _createPeriodPutHandler(
                 ),
               );
               return {
-                response: json(
+                response: Response.json(
                   display.summary ?? {
                     period: result.period,
                     linkedPeriod: result.linkedPeriod,

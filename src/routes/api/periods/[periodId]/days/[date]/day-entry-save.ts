@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import type { TracingAdapter } from "#lib/server/observability/tracing.ts";
 import { getRequestTracing } from "#lib/server/observability/tracing-workers.ts";
 import {
@@ -36,7 +36,7 @@ async function savedResponse(
         dependencies.tracing,
       ),
     );
-    return json(summary);
+    return Response.json(summary);
   } catch {
     // A successful write stays acknowledged when the client needs a separate GET.
     return new Response(null, { status: 204 });

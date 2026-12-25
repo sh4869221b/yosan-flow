@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+import { isSafeYen } from "#lib/server/domain/yen.ts";
 import type {
   PeriodBoundaryAfter,
   PeriodBoundaryUpdateProposal,
@@ -7,19 +9,9 @@ import type {
 import { assertValidPeriodRange } from "#lib/server/db/budget-period-validation-coordinator.ts";
 import { parseDate } from "#lib/server/validation/day.ts";
 import {
-  ApiRouteError,
+  invalidBody,
   parseNonNegativeIntegerYen,
 } from "#lib/server/validation/month.ts";
-
-const INVALID_BODY_MESSAGE = "リクエスト JSON が不正です。";
-
-function invalidBody(): ApiRouteError {
-  return new ApiRouteError(400, "INVALID_BODY", INVALID_BODY_MESSAGE);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function hasExactKeys(
   value: Readonly<Record<string, unknown>>,
@@ -53,7 +45,7 @@ function parseProposalDate(value: unknown): string {
 }
 
 function parseProposalBudget(value: unknown): number {
-  if (!Number.isSafeInteger(value) || typeof value !== "number" || value < 0) {
+  if (!isSafeYen(value)) {
     throw invalidBody();
   }
   return value;
@@ -61,7 +53,7 @@ function parseProposalBudget(value: unknown): number {
 
 function parseSnapshot(value: unknown): PeriodSnapshot {
   if (
-    !isObject(value) ||
+    !Predicate.isReadonlyObject(value) ||
     !hasExactKeys(value, [
       "id",
       "startDate",
@@ -97,7 +89,7 @@ function parseSnapshot(value: unknown): PeriodSnapshot {
 
 function parseAfter(value: unknown): PeriodBoundaryAfter {
   if (
-    !isObject(value) ||
+    !Predicate.isReadonlyObject(value) ||
     !hasExactKeys(value, ["id", "startDate", "endDate", "budgetYen"])
   ) {
     throw invalidBody();
@@ -114,7 +106,10 @@ function parseProposalSide(value: unknown): {
   readonly before: PeriodSnapshot;
   readonly after: PeriodBoundaryAfter;
 } {
-  if (!isObject(value) || !hasExactKeys(value, ["before", "after"])) {
+  if (
+    !Predicate.isReadonlyObject(value) ||
+    !hasExactKeys(value, ["before", "after"])
+  ) {
     throw invalidBody();
   }
   return {
@@ -127,7 +122,7 @@ function parsePeriodBoundaryUpdateProposal(
   value: unknown,
 ): PeriodBoundaryUpdateProposal {
   if (
-    !isObject(value) ||
+    !Predicate.isReadonlyObject(value) ||
     !hasExactKeys(value, ["editedPeriodId", "previous", "next"])
   ) {
     throw invalidBody();
