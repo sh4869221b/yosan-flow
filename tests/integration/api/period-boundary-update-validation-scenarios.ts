@@ -85,6 +85,19 @@ describe("linked period boundary validation", () => {
     await expect(response.json()).resolves.toEqual(INVALID_BODY);
   });
 
+  it.each(["null", "[]", "42", "false", '"text"'])(
+    "rejects valid JSON with a non-object root (%s) before any write",
+    async (body) => {
+      const fixture = createFixture(NOW);
+      await seedLinkedPeriods(fixture);
+      const before = await readPeriods(fixture);
+      const response = await putRaw(fixture, body);
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual(INVALID_BODY);
+      expect(await readPeriods(fixture)).toEqual(before);
+    },
+  );
+
   it("rejects extra and tampered proposal fields without writing", async () => {
     // Given
     const { fixture, preview } = await createLinkedPeriodPreview();

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import { count } from "drizzle-orm";
 import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import {
@@ -45,7 +45,7 @@ export const POST: RequestHandler = async ({ request }) => {
     return new Response(null, { status: 404 });
   }
   if (request.headers.get(RESET_HEADER) !== expectedToken) {
-    return json(
+    return Response.json(
       { error: { code: "FORBIDDEN", message: "Forbidden" } },
       { status: 403 },
     );
@@ -53,7 +53,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
   const db = env.DB;
   if (!db) {
-    return json(
+    return Response.json(
       { error: { code: "DB_NOT_AVAILABLE", message: "D1 DB is unavailable" } },
       { status: 500 },
     );
@@ -81,5 +81,5 @@ export const POST: RequestHandler = async ({ request }) => {
     }),
   );
 
-  return json({ after, before, completedAt, ok: true, startedAt });
+  return Response.json({ after, before, completedAt, ok: true, startedAt });
 };

@@ -5,8 +5,12 @@ export class YenTotalOutOfRangeError extends Error {
   readonly code = "YEN_TOTAL_OUT_OF_RANGE";
 }
 
+export function isSafeYen(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function requireSafeYen(value: number): number {
-  if (!Number.isSafeInteger(value) || value < 0) {
+  if (!isSafeYen(value)) {
     throw new YenTotalOutOfRangeError(
       "Yen total is outside the safe integer range",
     );

@@ -1,14 +1,12 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 
 function getApiErrorMessage(body: unknown): string | null {
-  if (typeof body !== "object" || body == null || !("error" in body)) {
+  if (
+    !Predicate.isReadonlyObject(body) ||
+    !Predicate.isReadonlyObject(body.error)
+  )
     return null;
-  }
-  const { error } = body;
-  if (typeof error !== "object" || error == null || !("message" in error)) {
-    return null;
-  }
-  const { message } = error;
+  const { message } = body.error;
   return typeof message === "string" ? message : null;
 }
 
@@ -16,12 +14,9 @@ function parseApiErrorEffect(
   response: Response,
   fallback: string,
 ): Effect.Effect<string, never> {
-  return Effect.tryPromise({
-    try: () => response.json(),
-    catch: () => ({}),
-  }).pipe(
+  return Effect.tryPromise(() => response.json()).pipe(
     Effect.map((body) => getApiErrorMessage(body) ?? fallback),
-    Effect.catch(() => Effect.succeed(fallback)),
+    Effect.orElseSucceed(() => fallback),
   );
 }
 

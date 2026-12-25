@@ -1,4 +1,3 @@
-import { json } from "@sveltejs/kit";
 import { toApiErrorResponseResult } from "#lib/server/effect/result.ts";
 import { classifyApiError } from "./error-classification";
 import { createLogger } from "./logger";
@@ -91,7 +90,7 @@ export async function runMutationResponse(
             : classifyApiError(response.status, result.errorCode);
       } catch (error) {
         const result = toApiErrorResponseResult(error);
-        response = json(result.body, { status: result.status });
+        response = Response.json(result.body, { status: result.status });
         classification = classifyApiError(
           result.status,
           result.body.error.code,

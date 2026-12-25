@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import type { TracingAdapter } from "#lib/server/observability/tracing.ts";
 import { getRequestTracing } from "#lib/server/observability/tracing-workers.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
@@ -56,7 +56,7 @@ export function _createPeriodsHandler(
           }),
         );
 
-        return { response: json(period, { status: 201 }) };
+        return { response: Response.json(period, { status: 201 }) };
       },
       dependencies.tracing,
     );
@@ -71,7 +71,7 @@ export function _createPeriodsListHandler(
         runApiEffect(dependencies.services.listPeriods()),
         runApiEffect(dependencies.services.getDayEntryEpoch()),
       ]);
-      return json(
+      return Response.json(
         { periods },
         {
           headers: { "cache-control": "no-store", "day-entry-epoch": epoch },

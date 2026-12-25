@@ -56,6 +56,8 @@ export async function periodApi(
 
   const list = await server.fetch("/api/periods");
   assert.equal(list.status, 200);
+  assert.equal(list.headers.get("content-type"), "application/json");
+  assert.equal(list.headers.get("cache-control"), "no-store");
   const initial = await list.json();
   assert.ok(initial && typeof initial === "object" && "periods" in initial);
   assert.deepEqual(initial.periods, []);

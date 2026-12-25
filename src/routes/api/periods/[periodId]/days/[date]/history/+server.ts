@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import {
   getApiServices,
@@ -25,7 +25,7 @@ export function _createPeriodDayHistoryHandler(
         dependencies.services.listHistoryByDate(periodId, date),
       );
 
-      return json(
+      return Response.json(
         { periodId, date, histories },
         { headers: { "cache-control": "no-store" } },
       );

@@ -1,3 +1,5 @@
+import { isSafeYen } from "#lib/server/domain/yen.ts";
+
 export function assertValidDate(date: string): void {
   const matched = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!matched) {
@@ -22,7 +24,7 @@ export function assertValidDate(date: string): void {
 }
 
 export function assertValidInputYen(inputYen: number): void {
-  if (!Number.isSafeInteger(inputYen) || inputYen < 0) {
+  if (!isSafeYen(inputYen)) {
     throw new Error(`Invalid inputYen: ${inputYen}`);
   }
 }
