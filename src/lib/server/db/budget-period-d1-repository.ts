@@ -33,11 +33,27 @@ export function createD1BudgetPeriodRepository(
 ): BudgetPeriodRepository {
   const database = createDrizzleD1Database(input.db);
 
+  async function checkPredecessor(
+    id: string | null | undefined,
+    startDate: string,
+  ): Promise<void> {
+    if (!id) return;
+    const predecessor = await database
+      .select({ end_date: budget_periods.end_date })
+      .from(budget_periods)
+      .where(eq(budget_periods.id, id))
+      .limit(1)
+      .get();
+    const endDate = predecessor?.end_date ?? null;
+    if (endDate !== null) assertValidDate(endDate);
+    assertPeriodPredecessorContinuity(id, endDate, startDate);
+  }
+
   async function assertNoOverlap(
     target: { id: string; startDate: string; endDate: string },
     excludedId?: string,
   ): Promise<void> {
-    const [overlapped] = await database
+    const overlapped = await database
       .select({ id: budget_periods.id })
       .from(budget_periods)
       .where(
@@ -50,7 +66,7 @@ export function createD1BudgetPeriodRepository(
         ),
       )
       .limit(1)
-      .all();
+      .get();
     if (overlapped) {
       assertPeriodHasNoOverlap(
         [
@@ -76,7 +92,7 @@ export function createD1BudgetPeriodRepository(
     findByDate(date) {
       return Effect.tryPromise({
         try: async () => {
-          const [row] = await database
+          const row = await database
             .select()
             .from(budget_periods)
             .where(
@@ -87,7 +103,7 @@ export function createD1BudgetPeriodRepository(
             )
             .orderBy(asc(budget_periods.start_date))
             .limit(1)
-            .all();
+            .get();
           return row ? toBudgetPeriodRecord(row) : null;
         },
         catch: toEffectError,
@@ -124,21 +140,8 @@ export function createD1BudgetPeriodRepository(
             return existing;
           }
 
-          let predecessorEndDate: string | null = null;
-          if (inputRow.predecessorPeriodId) {
-            const [predecessor] = await database
-              .select({ end_date: budget_periods.end_date })
-              .from(budget_periods)
-              .where(eq(budget_periods.id, inputRow.predecessorPeriodId))
-              .limit(1)
-              .all();
-            predecessorEndDate = predecessor?.end_date ?? null;
-            if (predecessorEndDate !== null)
-              assertValidDate(predecessorEndDate);
-          }
-          assertPeriodPredecessorContinuity(
+          await checkPredecessor(
             inputRow.predecessorPeriodId,
-            predecessorEndDate,
             inputRow.startDate,
           );
 
@@ -169,21 +172,8 @@ export function createD1BudgetPeriodRepository(
           if (!existing) {
             throw new PeriodNotFoundError(inputRow.id);
           }
-          let predecessorEndDate: string | null = null;
-          if (existing.predecessorPeriodId) {
-            const [predecessor] = await database
-              .select({ end_date: budget_periods.end_date })
-              .from(budget_periods)
-              .where(eq(budget_periods.id, existing.predecessorPeriodId))
-              .limit(1)
-              .all();
-            predecessorEndDate = predecessor?.end_date ?? null;
-            if (predecessorEndDate !== null)
-              assertValidDate(predecessorEndDate);
-          }
-          assertPeriodPredecessorContinuity(
+          await checkPredecessor(
             existing.predecessorPeriodId,
-            predecessorEndDate,
             inputRow.startDate,
           );
 

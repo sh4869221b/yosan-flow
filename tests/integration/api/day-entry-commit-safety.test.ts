@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseSync } from "node:sqlite";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
@@ -23,18 +23,13 @@ const entry = { periodId, date, inputYen: 300, memo: "lunch" };
 function holdNextBatch(db: D1Database) {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const next: D1Database = {
-    prepare: db.prepare.bind(db),
-    exec: db.exec.bind(db),
-    withSession: db.withSession.bind(db),
-    dump: db.dump.bind(db),
-    async batch(statements) {
-      entered.resolve();
-      await release.promise;
-      return db.batch(statements);
-    },
-  };
-  return { db: next, entered: entered.promise, release: release.resolve };
+  const batch = db.batch.bind(db);
+  vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
+    entered.resolve();
+    await release.promise;
+    return batch(statements);
+  });
+  return { entered: entered.promise, release: release.resolve };
 }
 
 describe("day entry commit safety through the API and SQLite", () => {
@@ -57,7 +52,10 @@ describe("day entry commit safety through the API and SQLite", () => {
     );
   });
 
-  afterEach(() => sqlite.close());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    sqlite.close();
+  });
 
   it.each([
     ["POST", _createPeriodDayAddHandler],
@@ -134,7 +132,7 @@ describe("day entry commit safety through the API and SQLite", () => {
 
   it("replays in commit order after the earlier request commits last", async () => {
     const batch = holdNextBatch(db);
-    const older = createD1ApiServices(batch.db, {
+    const older = createD1ApiServices(db, {
       now: () => new Date(now.getTime() - 1000),
       createHistoryId: () => "older-add",
     });
@@ -202,7 +200,7 @@ describe("day entry commit safety through the API and SQLite", () => {
     const issued = { periodId, date, historyId: target.id };
     const batch = holdNextBatch(db);
     const editor = _createPeriodDayHistoryMutationHandler({
-      services: createD1ApiServices(batch.db, {
+      services: createD1ApiServices(db, {
         now: () => new Date(now.getTime() + 1000),
       }),
     }).PATCH;
