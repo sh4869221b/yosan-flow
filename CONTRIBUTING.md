@@ -537,6 +537,11 @@ Svelte/TypeScript diagnostic warning, including warning-level rules inherited
 from the recommended presets. Tool/environment messages outside those diagnostic
 systems (for example, Wrangler's proxy notice) are not covered by these flags.
 
+The type-aware `@typescript-eslint/no-deprecated` rule covers TypeScript and
+Svelte files in `src` and TypeScript in `tests/unit`. See the
+[direct dependency API review](tooling/library-apis.md) for adoption decisions
+and examples.
+
 The initial inventory at `c1d12e4` had zero ESLint errors/warnings and zero
 svelte-check errors/warnings. No warning baseline, warning budget, or blanket
 suppression is introduced. Dependency updates must pass the same gate; investigate
