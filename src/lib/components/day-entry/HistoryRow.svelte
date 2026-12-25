@@ -11,7 +11,7 @@
   import Save from "@lucide/svelte/icons/save";
   import Trash2 from "@lucide/svelte/icons/trash";
   import X from "@lucide/svelte/icons/x";
-  import { onDestroy, tick } from "svelte";
+  import { getAbortSignal, tick } from "svelte";
   import { Button } from "#lib/components/ui/button/index.ts";
   import { Input } from "#lib/components/ui/input/index.ts";
   import { Label } from "#lib/components/ui/label/index.ts";
@@ -82,7 +82,7 @@
   let deleteCancelButton = $state<HTMLButtonElement | null>(null);
   let focusedEditElement = $state<HTMLElement | null>(null);
   let focusedEditTarget = $state<EditFocusTarget | null>(null);
-  let stopPendingFocusTracking = $state<(() => void) | null>(null);
+  let pendingInteraction = $state<((_event: Event) => void) | null>(null);
   let inputError = $state<string | null>(null);
   let saveError = $state<string | null>(null);
   let submitting = $state(false);
@@ -112,9 +112,12 @@
   });
 
   $effect(() => {
-    if (!isEditing && !isSaving && !isMutating) {
-      stopPendingFocusTracking?.();
-    }
+    if (!pendingInteraction || !(isEditing || isSaving || isMutating)) return;
+    // Abort all three capture listeners when the operation or row goes away.
+    const options = { capture: true, signal: getAbortSignal() };
+    window.addEventListener("focusin", pendingInteraction, options);
+    window.addEventListener("pointerdown", pendingInteraction, options);
+    window.addEventListener("input", pendingInteraction, options);
   });
 
   $effect(() => {
@@ -128,8 +131,6 @@
       }
     });
   });
-
-  onDestroy(() => stopPendingFocusTracking?.());
 
   function handleStartEdit(): void {
     shouldFocusAmount = true;
@@ -237,27 +238,16 @@
       }
     };
     submitting = true;
-    const resultPromise = onSaveEdit(history.id, parsed);
-    await tick();
-    const stopTracking = (): void => {
-      window.removeEventListener("focusin", trackPendingInteraction, true);
-      window.removeEventListener("pointerdown", trackPendingInteraction, true);
-      window.removeEventListener("input", trackPendingInteraction, true);
-      if (stopPendingFocusTracking === stopTracking) {
-        stopPendingFocusTracking = null;
-      }
-    };
-    stopPendingFocusTracking = stopTracking;
-    window.addEventListener("focusin", trackPendingInteraction, true);
-    window.addEventListener("pointerdown", trackPendingInteraction, true);
-    window.addEventListener("input", trackPendingInteraction, true);
     let result: HistoryActionResult;
     try {
+      const resultPromise = onSaveEdit(history.id, parsed);
+      await tick();
+      pendingInteraction = trackPendingInteraction;
       result = await resultPromise;
     } finally {
-      stopTracking();
+      pendingInteraction = null;
+      submitting = false;
     }
-    submitting = false;
     if (result.kind === "success") {
       await tick();
       editButton?.focus();

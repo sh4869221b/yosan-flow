@@ -74,6 +74,16 @@ test("supports add and history row edit in day modal, and keeps values after rel
   await expect(editAmount).toBeFocused();
   await expect(editAmount).toHaveAttribute("type", "text");
   await expect(editAmount).toHaveAttribute("inputmode", "numeric");
+  const editMemo = editingRow.getByLabel("メモ", { exact: true });
+  await editMemo.fill("破棄する編集");
+  await editAmount.fill("900");
+  await editingRow
+    .getByRole("button", { name: "キャンセル", exact: true })
+    .click();
+  await expect(editButton).toBeFocused();
+  await editButton.press("Enter");
+  await expect(editAmount).toHaveValue("2000");
+  await expect(editMemo).toHaveValue(longMemo);
   const edits: string[] = [];
   page.on("request", (outgoing) => {
     if (outgoing.method() === "PATCH") edits.push(outgoing.url());
@@ -92,6 +102,9 @@ test("supports add and history row edit in day modal, and keeps values after rel
   expect(edits).toEqual([]);
   await expect(editAmount).toHaveAttribute("aria-invalid", "true");
   await expect(editAmount).toHaveAttribute("aria-describedby", /history-edit-/);
+  await expect(editAmount).toHaveAccessibleDescription(
+    "入力額は 0 以上の整数で入力してください。",
+  );
   await expect(editingRow.getByRole("alert")).toContainText(
     "入力額は 0 以上の整数で入力してください。",
   );

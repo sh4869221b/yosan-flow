@@ -42,32 +42,34 @@ function summaryBudgetInput(summary: PeriodSummary | null) {
   };
 }
 
+// Each form owns independent feedback, even when both have unsaved edits.
+function createSetting<Fields extends object>(fields: Fields) {
+  return $state.deep({
+    ...fields,
+    saving: false,
+    serverError: null as string | null,
+    success: false,
+    settingChanged: false,
+  });
+}
+
 export function createPeriodSettingsState(dependencies: Dependencies) {
   let savedBudgetInput = summaryBudgetInput(dependencies.getSummary());
   let savedRangeInput = parsePeriodRangeInput(
     rangeOf(dependencies.getSummary()),
   );
-  const budget = $state({
+  const budget = createSetting({
     draft: savedBudgetInput.draft,
     value: savedBudgetInput.value,
-    saving: false,
     validationError: null as string | null,
-    serverError: null as string | null,
-    success: false,
-    settingChanged: false,
   });
   let rangeInput = $state.raw(savedRangeInput);
-  const range = $state({
-    draft: rangeOf(dependencies.getSummary()),
-    saving: false,
+  const range = createSetting({
     validationErrors: {
       startDate: null as string | null,
       endDate: null as string | null,
       range: null as string | null,
     },
-    serverError: null as string | null,
-    success: false,
-    settingChanged: false,
   });
 
   function resetBudget(summary: PeriodSummary | null): void {
@@ -82,7 +84,6 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
   function resetRange(summary: PeriodSummary | null): void {
     savedRangeInput = parsePeriodRangeInput(rangeOf(summary), savedRangeInput);
     rangeInput = savedRangeInput;
-    range.draft = rangeInput.draft;
     range.validationErrors = { startDate: null, endDate: null, range: null };
     range.serverError = null;
     range.success = range.settingChanged = false;
@@ -103,7 +104,7 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
       range: validation.rangeError,
     };
     return validation.isValid && !range.settingChanged
-      ? { ...range.draft }
+      ? { ...rangeInput.draft }
       : null;
   }
 
@@ -139,7 +140,7 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
       resetRange(next);
       range.success = true;
     } else if (!sameRange(previous, next)) {
-      if (range.settingChanged || !sameRange(range.draft, previous)) {
+      if (range.settingChanged || !sameRange(rangeInput.draft, previous)) {
         range.settingChanged = true;
       } else resetRange(next);
     }
@@ -186,7 +187,7 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
     },
     range: {
       get draft(): RangeDraft {
-        return range.draft;
+        return rangeInput.draft;
       },
       get validation() {
         return rangeInput.validation;
@@ -196,7 +197,6 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
       },
       edit(value: RangeDraft, calendarRange?: PeriodRange): void {
         rangeInput = parsePeriodRangeInput(value, rangeInput, calendarRange);
-        range.draft = rangeInput.draft;
         range.serverError = null;
         range.success = false;
         if (
@@ -205,7 +205,7 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
           validateRange();
       },
       get dirty() {
-        return !sameRange(range.draft, rangeOf(dependencies.getSummary()));
+        return !sameRange(rangeInput.draft, rangeOf(dependencies.getSummary()));
       },
       get saving() {
         return range.saving;

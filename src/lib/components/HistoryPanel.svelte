@@ -53,9 +53,16 @@
   }: Props = $props();
 
   let editingHistoryId = $state<string | null>(null);
-  let editInputYen = $state("");
-  let editInputValue = $state<number | null>(null);
-  let editMemo = $state("");
+  // Recreate the editable copy only when an edit starts. Neither a list
+  // refresh nor temporarily hiding the editor during a save owns the draft.
+  let editSource = $state.raw<HistoryItem | null>(null);
+  const editDraft = $derived.deep({
+    inputYen: editSource ? String(editSource.inputYen) : "",
+    memo: editSource?.memo ?? "",
+  });
+  const editInputValue = $derived(
+    parseNonNegativeIntegerYenInput(editDraft.inputYen),
+  );
   let pendingSaveHistoryId = $state<string | null>(null);
   let editFailureHistoryId = $state<string | null>(null);
   let confirmingDeleteHistoryId = $state<string | null>(null);
@@ -175,16 +182,12 @@
     clearDeleteSuccess();
     editFailureHistoryId = null;
     editingHistoryId = history.id;
-    editInputYen = String(history.inputYen);
-    editInputValue = parseNonNegativeIntegerYenInput(editInputYen);
-    editMemo = history.memo ?? "";
+    editSource = history;
   }
 
   function cancelEdit(): void {
     editingHistoryId = null;
-    editInputYen = "";
-    editInputValue = null;
-    editMemo = "";
+    editSource = null;
     pendingSaveHistoryId = null;
     activeEdit = null;
     editFailureHistoryId = null;
@@ -221,12 +224,6 @@
     clearDeleteSuccess();
   }
 
-  function setEditInputYen(value: string): void {
-    if (value === editInputYen) return;
-    editInputYen = value;
-    editInputValue = parseNonNegativeIntegerYenInput(value);
-  }
-
   async function saveEdit(
     historyId: string,
     inputYen: number,
@@ -240,7 +237,7 @@
     const result = await updateHistory({
       historyId,
       inputYen,
-      memo: editMemo,
+      memo: editDraft.memo,
     });
     if (activeEdit !== operation || !isOpen || date !== operation.date) {
       if (pendingSaveHistoryId === historyId) {
@@ -253,8 +250,9 @@
     if (result.kind === "failure") {
       editFailureHistoryId = historyId;
       editingHistoryId = historyId;
-    } else if (result.kind === "success") {
-      saveSuccessHistoryId = historyId;
+    } else {
+      editSource = null;
+      if (result.kind === "success") saveSuccessHistoryId = historyId;
     }
     return result;
   }
@@ -377,7 +375,7 @@
           id={`missing-history-${editingHistoryId}-amount`}
           type="text"
           readonly
-          value={editInputYen}
+          value={editDraft.inputYen}
         />
       </div>
       <div class="missing-history-field">
@@ -388,7 +386,7 @@
           id={`missing-history-${editingHistoryId}-memo`}
           readonly
           rows={2}
-          value={editMemo}
+          value={editDraft.memo}
         />
       </div>
       <Button
@@ -431,9 +429,9 @@
         <HistoryRow
           {history}
           {...rowState(history.id)}
-          bind:editInputYen={() => editInputYen, setEditInputYen}
+          bind:editInputYen={editDraft.inputYen}
           {editInputValue}
-          bind:editMemo
+          bind:editMemo={editDraft.memo}
           onStartEdit={startEdit}
           onCancelEdit={cancelEdit}
           onStartDelete={startDelete}
