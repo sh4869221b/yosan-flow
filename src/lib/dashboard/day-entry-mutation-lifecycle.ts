@@ -7,14 +7,12 @@ import type {
   PeriodSummary,
 } from "#lib/dashboard/controller-types.ts";
 import { createDayEntrySubmissionTracker } from "#lib/dashboard/day-entry-submission-tracker.ts";
+import { mergeAddedSummary } from "#lib/dashboard/day-entry-summary-merge.ts";
 import { createDayEntrySummaryReconciliation } from "#lib/dashboard/day-entry-summary-reconciliation.ts";
 import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
 import type { PeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import {
-  findSummaryRow,
-  summaryConfigurationMatches,
-  mergeAddedSummary,
-} from "#lib/dashboard/summary-rows.ts";
+import { summaryConfigurationMatches } from "#lib/dashboard/summary-compatibility.ts";
+import { findSummaryRow } from "#lib/dashboard/summary-rows.ts";
 import type { SubmitDayEntryPayload } from "#lib/dashboard/types.ts";
 
 type Dependencies = {

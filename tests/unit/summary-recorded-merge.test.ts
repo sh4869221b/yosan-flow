@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDayEntrySubmissionTracker } from "#lib/dashboard/day-entry-submission-tracker.ts";
+import { mergeAddedSummary } from "#lib/dashboard/day-entry-summary-merge.ts";
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import {
-  mergeAddedSummary,
-  summarySpendingMatches,
-} from "#lib/dashboard/summary-rows.ts";
+import { summarySpendingMatches } from "#lib/dashboard/summary-compatibility.ts";
 import { createSummary } from "./day-entry-controller-test-fixtures";
 
 describe("merging add-only summary snapshots", () => {

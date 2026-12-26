@@ -19,7 +19,8 @@ Paths below are under `src/lib/server/db/` unless stated otherwise.
 | `budget-period-d1-repository.ts`         | Typed period CRUD and orchestration of validation and the linked-boundary writer.                                                                        |
 | `budget-period-boundary-d1.ts`           | One conditional two-period UPDATE through Drizzle, with JSON/date/CASE expressions and commit-time predicates.                                           |
 | `daily-total-repository.ts`              | Typed scoped total reads. In-memory implementation has no SQL.                                                                                           |
-| `daily-history-d1-repository.ts`         | Batches period validation with scoped history reads ordered by persisted `write_order`. SQLite `rowid` breaks order ties.                                |
+| `daily-history-d1-repository.ts`         | Batches period validation with scoped history reads.                                                                                                     |
+| `daily-history-query.ts`                 | Shared period/date predicate and latest-first order by persisted `write_order`, with SQLite `rowid` breaking order ties.                                 |
 | `daily-entry-range-query.ts`             | Shared outside-range predicate and batched total/history preflight reads. Each branch constrains both period and date for an indexed seek.               |
 | `day-entry-write-sql.ts`                 | Typed history INSERT…SELECT and total UPSERT. Compiles builders with `toSQL()` and binds their parameters without executing them.                        |
 | `day-entry-replay-sql.ts`                | Typed history update/delete, empty-total deletion and final-total upsert; one handwritten recursive replay statement.                                    |
@@ -32,10 +33,12 @@ these boundaries rather than adding a second execution path.
 
 ### Atomic writers and limits
 
-- Entry writes are two statements: history first, then total. Both check the
-  owning period and date at write time. Replay is four statements: mutate history,
-  replay, remove an empty total, upsert the final persisted history total. Do not
-  execute builders early or replace these batches with JavaScript read/write loops.
+- Entry writes start with history, then total. Both check the owning period and
+  date at write time. Replay first computes the planned change while the target
+  still exists, removes an empty total, then upserts the latest remaining total
+  in the same order used by the history list. The target edit or deletion runs
+  last so its affected-row count determines success. Do not execute builders
+  early or replace these batches with JavaScript read/write loops.
 - Recursive replay is the deliberate SQL exception because the SQLite Drizzle
   builder does not provide a recursive-CTE API. It scopes by period/date and orders
   by `write_order ASC, rowid ASC`. Internal row identity is `rowid`, so preserved
@@ -49,9 +52,8 @@ these boundaries rather than adding a second execution path.
   repeated expansion. Require exactly two changed rows on success and zero on a
   conditional miss. An unexpected one-row count detects an invariant failure;
   throwing after execution would not undo an already committed partial write.
-- D1 permits 100 bound parameters per statement. Captured entry counts are
-  `12 + 8` for add and overwrite. Replay update uses `5 + 2 + 4 + 7` and
-  replay delete uses `3 + 2 + 4 + 7`.
+- D1 permits 100 bound parameters per statement. Check the generated entry and
+  replay statements for each command, including receipt and deletion predicates.
   Ordinary period writes use 13 parameters for create, 15 with a predecessor,
   and 19 for update, verified against local D1.
   These are per-statement counts, not a batch-wide allowance. Keep generated-SQL

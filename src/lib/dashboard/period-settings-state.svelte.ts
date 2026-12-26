@@ -53,6 +53,25 @@ function createSetting<Fields extends object>(fields: Fields) {
   });
 }
 
+function adoptSetting(
+  state: { success: boolean; settingChanged: boolean },
+  change: {
+    matchesSubmission: boolean;
+    changed: boolean;
+    isDirty: () => boolean;
+    reset: () => void;
+  },
+): void {
+  if (state.settingChanged) return;
+  if (change.matchesSubmission) {
+    change.reset();
+    state.success = true;
+  } else if (change.changed) {
+    if (change.isDirty()) state.settingChanged = true;
+    else change.reset();
+  }
+}
+
 export function createPeriodSettingsState(dependencies: Dependencies) {
   let savedBudgetInput = summaryBudgetInput(dependencies.getSummary());
   let savedRangeInput = parsePeriodRangeInput(
@@ -106,44 +125,6 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
     return validation.isValid && !range.settingChanged
       ? { ...rangeInput.draft }
       : null;
-  }
-
-  function adoptBudget(
-    previous: PeriodSummary,
-    next: PeriodSummary,
-    submission?: PeriodSettingsSubmission,
-  ): void {
-    const ownBudget =
-      submission?.operation === "budget" &&
-      !budget.settingChanged &&
-      next.budgetYen === submission.payload.budgetYen;
-    if (ownBudget) {
-      resetBudget(next);
-      budget.success = true;
-    } else if (previous.budgetYen !== next.budgetYen) {
-      if (budget.settingChanged || budget.value !== previous.budgetYen) {
-        budget.settingChanged = true;
-      } else resetBudget(next);
-    }
-  }
-
-  function adoptRange(
-    previous: PeriodSummary,
-    next: PeriodSummary,
-    submission?: PeriodSettingsSubmission,
-  ): void {
-    const ownRange =
-      submission?.operation === "range" &&
-      !range.settingChanged &&
-      sameRange(next, submission.payload);
-    if (ownRange) {
-      resetRange(next);
-      range.success = true;
-    } else if (!sameRange(previous, next)) {
-      if (range.settingChanged || !sameRange(rangeInput.draft, previous)) {
-        range.settingChanged = true;
-      } else resetRange(next);
-    }
   }
 
   return {
@@ -250,8 +231,22 @@ export function createPeriodSettingsState(dependencies: Dependencies) {
         resetRange(next);
         return;
       }
-      adoptBudget(previous, next, submission);
-      adoptRange(previous, next, submission);
+      adoptSetting(budget, {
+        matchesSubmission:
+          submission?.operation === "budget" &&
+          next.budgetYen === submission.payload.budgetYen,
+        changed: previous.budgetYen !== next.budgetYen,
+        isDirty: () => budget.value !== previous.budgetYen,
+        reset: () => resetBudget(next),
+      });
+      adoptSetting(range, {
+        matchesSubmission:
+          submission?.operation === "range" &&
+          sameRange(next, submission.payload),
+        changed: !sameRange(previous, next),
+        isDirty: () => !sameRange(rangeInput.draft, previous),
+        reset: () => resetRange(next),
+      });
     },
   };
 }

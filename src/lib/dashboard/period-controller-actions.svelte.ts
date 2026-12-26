@@ -39,12 +39,19 @@ type PeriodControllerActionDependencies = {
 export function createPeriodControllerActions(
   dependencies: PeriodControllerActionDependencies,
 ) {
-  function saveBudget(): void {
-    if (
+  function isSettingsSaveBlocked(): boolean {
+    return (
+      dependencies.getInteractionDisabled() || dependencies.getSummaryLoading()
+    );
+  }
+  function isCreateFormActionBlocked(): boolean {
+    return (
       dependencies.getInteractionDisabled() ||
-      dependencies.getSummaryLoading()
-    )
-      return;
+      dependencies.creation.createState.createdRefreshPending
+    );
+  }
+  function saveBudget(): void {
+    if (isSettingsSaveBlocked()) return;
     const summary = dependencies.getSummary();
     const budgetYen = dependencies.settings.validateBudget();
     if (summary == null || budgetYen == null) return;
@@ -60,11 +67,7 @@ export function createPeriodControllerActions(
     );
   }
   function saveRange(): void {
-    if (
-      dependencies.getInteractionDisabled() ||
-      dependencies.getSummaryLoading()
-    )
-      return;
+    if (isSettingsSaveBlocked()) return;
     const summary = dependencies.getSummary();
     const range = dependencies.settings.validateRange();
     if (summary == null || range == null) return;
@@ -108,27 +111,15 @@ export function createPeriodControllerActions(
         dependencies.confirmationState.report({ periodId, kind: "cancelled" });
     },
     resetCreatePeriod(): void {
-      if (
-        dependencies.getInteractionDisabled() ||
-        dependencies.creation.createState.createdRefreshPending
-      )
-        return;
+      if (isCreateFormActionBlocked()) return;
       dependencies.creation.createState.resetDraft();
     },
     clearCreateError(): void {
-      if (
-        dependencies.getInteractionDisabled() ||
-        dependencies.creation.createState.createdRefreshPending
-      )
-        return;
+      if (isCreateFormActionBlocked()) return;
       dependencies.creation.createState.setError(null);
     },
     createInitialPeriod(): void {
-      if (
-        dependencies.getInteractionDisabled() ||
-        dependencies.creation.createState.createdRefreshPending
-      )
-        return;
+      if (isCreateFormActionBlocked()) return;
       dependencies.creation.createState.setSaving(true);
       runClientEffect(createPeriodCreationEffect(dependencies.creation));
     },
