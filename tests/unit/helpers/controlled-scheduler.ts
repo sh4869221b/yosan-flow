@@ -9,7 +9,6 @@ export class ControlledScheduler implements Scheduler.Scheduler {
     return false;
   }
 
-  // fallow-ignore-next-line unused-class-member -- Required by the Scheduler interface passed to Effect.runFork.
   makeDispatcher(): Scheduler.SchedulerDispatcher {
     return {
       scheduleTask: (task, priority) => {

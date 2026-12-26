@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { isReadonlyObject } from "effect/Predicate";
 import { getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
 import { seedPeriod } from "./helpers/db";
 
@@ -27,17 +28,11 @@ type PublicPeriod = {
 
 function parsePublicPeriod(body: unknown, periodId: string): PublicPeriod {
   if (
-    typeof body !== "object" ||
-    body == null ||
-    !("periodId" in body) ||
+    !isReadonlyObject(body) ||
     typeof body.periodId !== "string" ||
-    !("startDate" in body) ||
     typeof body.startDate !== "string" ||
-    !("endDate" in body) ||
     typeof body.endDate !== "string" ||
-    !("budgetYen" in body) ||
     typeof body.budgetYen !== "number" ||
-    !("status" in body) ||
     (body.status !== "active" && body.status !== "closed")
   ) {
     throw new Error(`Unexpected period response for ${periodId}`);
@@ -68,21 +63,11 @@ export async function readPeriodList(
   const response = await request.get(`${getBaseUrl()}/api/periods`);
   expect(response.status()).toBe(200);
   const body: unknown = await response.json();
-  if (
-    typeof body !== "object" ||
-    body == null ||
-    !("periods" in body) ||
-    !Array.isArray(body.periods)
-  ) {
+  if (!isReadonlyObject(body) || !Array.isArray(body.periods)) {
     throw new Error("Unexpected period list response");
   }
   return body.periods.map((period, index) => {
-    if (
-      typeof period !== "object" ||
-      period == null ||
-      !("id" in period) ||
-      typeof period.id !== "string"
-    ) {
+    if (!isReadonlyObject(period) || typeof period.id !== "string") {
       throw new Error(`Unexpected period list item ${index}`);
     }
     return parsePublicPeriod(

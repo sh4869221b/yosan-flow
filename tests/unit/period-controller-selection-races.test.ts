@@ -377,22 +377,22 @@ it("does not let a queued period update reclaim a newer selection", async () => 
   const updatedOldSummary = { ...createSummary(1_000), budgetYen: 12_000 };
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    const method = init?.method ?? "GET";
-    if (method === "POST" && url.endsWith("/add")) {
+    const request = `${init?.method ?? "GET"} ${url}`;
+    if (request === `POST /api/periods/${period.id}/days/2026-07-12/add`) {
       addStarted.resolve();
       return addResponse.promise;
     }
-    if (method === "PUT" && url.endsWith(`/${period.id}`)) {
+    if (request === `PUT /api/periods/${period.id}`) {
       updateStarted.resolve();
       return updateResponse.promise;
     }
-    if (method === "GET" && url.endsWith(`/${otherPeriod.id}`)) {
+    if (request === `GET /api/periods/${otherPeriod.id}`) {
       return Promise.resolve(jsonResponse(selectedSummary));
     }
-    if (method === "GET" && url.endsWith(`/${period.id}`)) {
+    if (request === `GET /api/periods/${period.id}`) {
       return Promise.resolve(jsonResponse({ error: {} }, 503));
     }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
+    throw new Error(`Unexpected fetch: ${request}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   const periodController = createPeriodController(

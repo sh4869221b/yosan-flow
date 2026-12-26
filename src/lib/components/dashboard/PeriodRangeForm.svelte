@@ -2,11 +2,10 @@
   import { tick } from "svelte";
   import "./period-settings-form.css";
   import {
-    captureSettingsFocus,
     focusInView,
-    restoreSettingsFocus,
-    type SettingsFocusIntent,
-  } from "./period-settings-focus.ts";
+    settingsFocusResult,
+    SettingsFocus,
+  } from "./period-settings-focus.svelte.ts";
   import type {
     ConfirmationResult,
     PeriodUpdateConfirmationState,
@@ -48,7 +47,10 @@
   let touchedEnd = $state(false);
   let submitAttempted = $state(false);
   let editedDraft: typeof range.draft | undefined;
-  let focusIntent = $state.raw<SettingsFocusIntent | null>(null);
+  const focus = new SettingsFocus();
+  const visiblePeriodId = $derived(visible ? selectedPeriodId : undefined);
+  const focusPeriodId = $derived(proposalPending ? undefined : visiblePeriodId);
+  const failed = $derived(Boolean(range.serverError || range.settingChanged));
   const validation = $derived(range.validation);
   const disabled = $derived(
     range.saving ||
@@ -113,90 +115,77 @@
 
   function reset(): void {
     if (disabled) return;
-    focusIntent = null;
+    focus.clear();
     confirmation.dismissResult();
     range.reset();
     clearValidation();
     focusInView(document.getElementById("current-period-range-start"));
   }
 
-  function submissionFocusTarget(
-    source: HTMLElement | null,
-  ): HTMLElement | null | undefined {
-    if (!validation.isValid) {
-      return document.getElementById(
-        validation.startError || validation.rangeError
-          ? "current-period-range-start"
-          : "current-period-range-end",
-      );
-    }
-    if (range.serverError || range.settingChanged) return source;
-    return range.success ? heading : null;
-  }
+  const validationFocusId = $derived(
+    validation.startError || validation.rangeError
+      ? "current-period-range-start"
+      : "current-period-range-end",
+  );
 
   $effect(() => {
-    const intent = focusIntent;
-    if (!intent) return;
-    if (!visible || selectedPeriodId !== intent.periodId || proposalPending) {
-      focusIntent = null;
-      return;
-    }
-    if (range.saving || loading) return;
-    const failed = Boolean(range.serverError || range.settingChanged);
-    const target = submissionFocusTarget(intent.source);
-    if (!target && !failed) {
-      focusIntent = null;
-      return;
-    }
-    void tick().then(() => {
-      if (focusIntent !== intent) return;
-      focusIntent = null;
-      if (proposalPending) return;
-      restoreSettingsFocus(
-        { intent, failed, target },
-        {
-          selectedPeriodId,
-          visible,
-          disabled,
-          heading,
-          alert: form?.querySelector(".error, [role='alert']"),
-        },
-      );
-    });
+    focus.settle(
+      focusPeriodId,
+      range.saving || loading,
+      (source) =>
+        settingsFocusResult(
+          source,
+          failed,
+          validation.isValid
+            ? undefined
+            : document.getElementById(validationFocusId),
+          range.success ? heading : null,
+        ),
+      () => ({
+        selectedPeriodId,
+        visible: visible && !proposalPending,
+        disabled,
+        heading,
+        alert: form?.querySelector(".error, [role='alert']"),
+      }),
+    );
   });
+
+  function focusConfirmationResult(result: ConfirmationResult): void {
+    const target =
+      result.kind === "error"
+        ? document.getElementById("range-confirmation-error-heading")
+        : result.kind === "saved"
+          ? heading
+          : document.getElementById("current-period-range-start");
+    focusInView(target);
+  }
+
+  const confirmationFocusBusy = $derived(confirmation.refreshing || loading);
 
   $effect(() => {
     const result = confirmation.result;
     if (!result || result === handledConfirmation) return;
     handledConfirmation = result;
-    if (!visible || selectedPeriodId !== result.periodId) return;
+    if (visiblePeriodId !== result.periodId) return;
     void tick().then(() => {
       if (
         confirmation.result !== result ||
-        !visible ||
-        selectedPeriodId !== result.periodId ||
-        proposalPending ||
-        confirmation.refreshing ||
-        loading
+        focusPeriodId !== result.periodId ||
+        confirmationFocusBusy
       )
         return;
-      const target =
-        result.kind === "error"
-          ? document.getElementById("range-confirmation-error-heading")
-          : result.kind === "saved"
-            ? heading
-            : document.getElementById("current-period-range-start");
-      if (target?.isConnected) focusInView(target);
+      focusConfirmationResult(result);
     });
   });
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    focusIntent = null;
+    focus.clear();
     if (disabled || submitUnavailable) return;
     confirmation.dismissResult();
     submitAttempted = true;
-    focusIntent = captureSettingsFocus(selectedPeriodId, form);
+    focus.capture(selectedPeriodId, form);
     if (validation.isValid) onsubmit();
   }
 </script>

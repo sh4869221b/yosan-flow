@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import "./period-settings-form.css";
   import {
-    captureSettingsFocus,
     focusInView,
-    restoreSettingsFocus,
-    type SettingsFocusIntent,
-  } from "./period-settings-focus.ts";
+    settingsFocusResult,
+    SettingsFocus,
+  } from "./period-settings-focus.svelte.ts";
   import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
   import { Button } from "#lib/components/ui/button/index.ts";
   import { Input } from "#lib/components/ui/input/index.ts";
@@ -57,55 +55,42 @@
   let form: HTMLFormElement | undefined = $state();
   let input: HTMLInputElement | null = $state(null);
   let heading: HTMLHeadingElement | undefined = $state();
-  let focusIntent = $state.raw<SettingsFocusIntent | null>(null);
+  const focus = new SettingsFocus();
+  const focusPeriodId = $derived(visible ? selectedPeriodId : undefined);
+  const failed = $derived(Boolean(serverError || settingChanged));
 
   function reset(): void {
-    focusIntent = null;
+    focus.clear();
     onreset();
     focusInView(input);
   }
 
   $effect(() => {
-    const intent = focusIntent;
-    if (!intent) return;
-    if (!visible || selectedPeriodId !== intent.periodId) {
-      focusIntent = null;
-      return;
-    }
-    if (saving || loading) return;
-    const failed = Boolean(serverError || settingChanged);
-    const target = validationError
-      ? input
-      : failed
-        ? intent.source
-        : success
-          ? heading
-          : null;
-    if (!target && !failed) {
-      focusIntent = null;
-      return;
-    }
-    void tick().then(() => {
-      if (focusIntent !== intent) return;
-      focusIntent = null;
-      restoreSettingsFocus(
-        { intent, failed, target },
-        {
-          selectedPeriodId,
-          visible,
-          disabled,
-          heading,
-          alert: form?.querySelector("[role='alert']"),
-        },
-      );
-    });
+    focus.settle(
+      focusPeriodId,
+      saving || loading,
+      (source) =>
+        settingsFocusResult(
+          source,
+          failed,
+          validationError ? input : undefined,
+          success ? heading : null,
+        ),
+      () => ({
+        selectedPeriodId,
+        visible,
+        disabled,
+        heading,
+        alert: form?.querySelector("[role='alert']"),
+      }),
+    );
   });
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    focusIntent = null;
+    focus.clear();
     if (disabled || !dirty || settingChanged) return;
-    focusIntent = captureSettingsFocus(selectedPeriodId, form);
+    focus.capture(selectedPeriodId, form);
     onsubmit();
   }
 </script>

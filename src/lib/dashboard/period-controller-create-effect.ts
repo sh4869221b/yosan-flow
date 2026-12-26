@@ -32,6 +32,38 @@ type RecoveryOutcome =
   | Readonly<{ kind: "failed"; error: string }>
   | Readonly<{ kind: "stale" }>;
 
+function refreshCreatedSummaryEffect(
+  dependencies: PeriodCreationDependencies,
+  periodId: string,
+  request: ReturnType<PeriodCreationDependencies["summaryRequests"]["start"]>,
+): Effect.Effect<RecoveryOutcome, never> {
+  dependencies.setSummaryLoading(true);
+  const acceptSummary =
+    dependencies.summaryRevision.captureSummarySync(periodId);
+  return Effect.gen(function* () {
+    const summaryResult = yield* fetchJsonEffect<PeriodSummary>(
+      periodSummaryUrl(periodId),
+      undefined,
+      "再取得に失敗しました。",
+    ).pipe(Effect.result);
+    if (!dependencies.summaryRequests.isFresh(request)) {
+      return { kind: "stale" } as const;
+    }
+    if (summaryResult._tag === "Failure") {
+      return { kind: "failed", error: summaryResult.failure } as const;
+    }
+    if (summaryResult.success.periodId !== periodId) {
+      return {
+        kind: "failed",
+        error: "作成した期間の再取得に失敗しました。",
+      } as const;
+    }
+    dependencies.publishSummary(summaryResult.success);
+    acceptSummary?.();
+    return { kind: "published" } as const;
+  });
+}
+
 function refreshCreatedPeriodEffect(
   dependencies: PeriodCreationDependencies,
   periodId: string,
@@ -68,29 +100,7 @@ function refreshCreatedPeriodEffect(
         error: "作成した期間の再取得に失敗しました。",
       } as const;
     }
-    dependencies.setSummaryLoading(true);
-    const acceptSummary =
-      dependencies.summaryRevision.captureSummarySync(periodId);
-    const summaryResult = yield* fetchJsonEffect<PeriodSummary>(
-      periodSummaryUrl(periodId),
-      undefined,
-      "再取得に失敗しました。",
-    ).pipe(Effect.result);
-    if (!dependencies.summaryRequests.isFresh(request)) {
-      return { kind: "stale" } as const;
-    }
-    if (summaryResult._tag === "Failure") {
-      return { kind: "failed", error: summaryResult.failure } as const;
-    }
-    if (summaryResult.success.periodId !== periodId) {
-      return {
-        kind: "failed",
-        error: "作成した期間の再取得に失敗しました。",
-      } as const;
-    }
-    dependencies.publishSummary(summaryResult.success);
-    acceptSummary?.();
-    return { kind: "published" } as const;
+    return yield* refreshCreatedSummaryEffect(dependencies, periodId, request);
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {

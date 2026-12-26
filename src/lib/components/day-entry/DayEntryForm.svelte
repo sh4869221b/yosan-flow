@@ -63,6 +63,15 @@
     if (inputValue != null) inputError = null;
   });
 
+  function submitInput(date: string, inputYen: number): void {
+    inputError = null;
+    submitFocusTarget =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    save({ date, inputYen, memo });
+  }
+
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (!date || submitDisabled) {
@@ -76,13 +85,7 @@
       amountInput?.scrollIntoView({ block: "nearest" });
       return;
     }
-    inputError = null;
-    submitFocusTarget =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-
-    save({ date, inputYen: parsed, memo });
+    submitInput(date, parsed);
   }
 </script>
 

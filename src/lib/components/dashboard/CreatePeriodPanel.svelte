@@ -83,19 +83,29 @@
     else touchedEnd = true;
   }
 
-  function focusRangeError(): void {
-    focusField(
-      rangeValidation.startError || rangeValidation.rangeError
-        ? `${prefix}-range-start`
-        : `${prefix}-range-end`,
-    );
+  const rangeErrorField = $derived(
+    rangeValidation.startError || rangeValidation.rangeError
+      ? `${prefix}-range-start`
+      : `${prefix}-range-end`,
+  );
+
+  const invalidField = $derived.by(() => {
+    if (!rangeValidation.isValid) return rangeErrorField;
+    if (budgetError) return `${prefix}-budget`;
+    if (idError) return `${prefix}-id`;
+    return null;
+  });
+
+  function focusIdError(): void {
+    if (advancedSettings) advancedSettings.open = true;
+    void tick().then(() => focusField(`${prefix}-id`));
   }
 
   function applyRange(): void {
     if (disabled) return;
     applyAttempted = true;
     if (!rangeValidation.isValid) {
-      focusRangeError();
+      focusField(rangeErrorField);
       return;
     }
     touchedStart = touchedEnd = applyAttempted = false;
@@ -105,20 +115,9 @@
     event.preventDefault();
     if (disabled) return;
     submitAttempted = true;
-    if (!rangeValidation.isValid) {
-      focusRangeError();
-      return;
-    }
-    if (budgetError) {
-      focusField(`${prefix}-budget`);
-      return;
-    }
-    if (idError) {
-      if (advancedSettings) advancedSettings.open = true;
-      void tick().then(() => focusField(`${prefix}-id`));
-      return;
-    }
-    onSubmit();
+    if (!invalidField) onSubmit();
+    else if (invalidField === `${prefix}-id`) focusIdError();
+    else focusField(invalidField);
   }
 
   async function cancel(): Promise<void> {

@@ -110,7 +110,7 @@ it.each([false, true])(
       await settled(executions[0]);
       expect(controller.periodUpdateProposal).toEqual(proposal);
     }
-    const pending = confirmationState?.pending;
+    const pending = confirmationState.pending;
     const rangeDraft = { ...controller.range.draft };
     const payload = {
       budgetYen: 13_000,
@@ -119,20 +119,19 @@ it.each([false, true])(
     };
 
     const effect = actualEffect(payload, "budget");
-    const pendingAfterAcceptance = confirmationState?.pending;
+    const pendingAfterAcceptance = confirmationState.pending;
     await settled(Effect.runPromise(effect));
 
     expect(pendingAfterAcceptance).toEqual(pending);
-    expect(confirmationState?.pending).toEqual(pending);
+    expect(confirmationState.pending).toEqual(pending);
     expect(controller.periodUpdateProposal).toEqual(
       withPending ? proposal : null,
     );
     expect(fetchMock).toHaveBeenCalledTimes(withPending ? 2 : 1);
-    expect(fetchMock.mock.lastCall?.[0]).toBe(
-      `/api/periods/${targetPeriod.id}`,
-    );
-    expect(fetchMock.mock.lastCall?.[1]?.method).toBe("PUT");
-    expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toEqual({
+    const [url, init] = fetchMock.mock.calls[withPending ? 1 : 0];
+    expect(url).toBe(`/api/periods/${targetPeriod.id}`);
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual({
       budgetYen: payload.budgetYen,
     });
     expect(controller.summary).toEqual(createSummary(0));
@@ -161,15 +160,16 @@ it("opens, confirms once, and reconciles both period revisions", async () => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
-    requestOrder.push(`${method} ${url}`);
-    if (method === "PUT" && requestOrder.length === 1) {
-      return Promise.resolve(jsonResponse(confirmationBody, 409));
-    }
-    if (method === "PUT") {
+    const request = `${method} ${url}`;
+    requestOrder.push(request);
+    if (request === `PUT /api/periods/${targetPeriod.id}`) {
+      if (requestOrder.length === 1) {
+        return Promise.resolve(jsonResponse(confirmationBody, 409));
+      }
       confirmStarted.resolve();
       return confirmResponse.promise;
     }
-    if (method === "GET" && url === "/api/periods") {
+    if (request === "GET /api/periods") {
       return Promise.resolve(
         jsonResponse({
           periods: [
@@ -182,7 +182,7 @@ it("opens, confirms once, and reconciles both period revisions", async () => {
         }),
       );
     }
-    if (method === "GET" && url.endsWith(`/${targetPeriod.id}`)) {
+    if (request === `GET /api/periods/${targetPeriod.id}`) {
       return Promise.resolve(jsonResponse(summary));
     }
     throw new Error(`Unexpected fetch: ${method} ${url}`);

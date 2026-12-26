@@ -27,17 +27,18 @@ function historyRow(
   overrides: Partial<DailyOperationHistoryRow>,
 ): DailyOperationHistoryRow {
   return {
-    rowid: overrides.rowid ?? 1,
-    write_order: overrides.write_order ?? 1,
-    id: overrides.id ?? "history-a",
-    budget_period_id: overrides.budget_period_id ?? PERIOD_ID,
-    date: overrides.date ?? DATE,
-    operation_type: overrides.operation_type ?? "add",
-    input_yen: overrides.input_yen ?? 100,
-    before_total_yen: overrides.before_total_yen ?? 0,
-    after_total_yen: overrides.after_total_yen ?? 100,
-    memo: overrides.memo ?? null,
-    created_at: overrides.created_at ?? "2026-04-20T00:00:00.000Z",
+    rowid: 1,
+    write_order: 1,
+    id: "history-a",
+    budget_period_id: PERIOD_ID,
+    date: DATE,
+    operation_type: "add",
+    input_yen: 100,
+    before_total_yen: 0,
+    after_total_yen: 100,
+    memo: null,
+    created_at: "2026-04-20T00:00:00.000Z",
+    ...overrides,
   };
 }
 

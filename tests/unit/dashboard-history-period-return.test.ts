@@ -49,22 +49,21 @@ it.each(["PATCH", "DELETE"] as const)(
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const requestMethod = init?.method ?? "GET";
-      if (requestMethod === "GET" && url.endsWith(`/days/${date}/history`)) {
-        historyGetCount += 1;
-        return historyGetCount === 1
-          ? Promise.resolve(jsonResponse({ histories: initialHistories }))
-          : failedHistoryReload.promise;
+      switch (`${requestMethod} ${url}`) {
+        case `GET /api/periods/${periodA.id}/days/${date}/history`:
+          historyGetCount += 1;
+          return historyGetCount === 1
+            ? Promise.resolve(jsonResponse({ histories: initialHistories }))
+            : failedHistoryReload.promise;
+        case `${method} /api/periods/${periodA.id}/days/${date}/history/history-1`:
+          return mutationResponse.promise;
+        case `GET /api/periods/${periodB.id}`:
+          return Promise.resolve(jsonResponse(periodBSummary));
+        case `GET /api/periods/${periodA.id}`:
+          return Promise.resolve(jsonResponse(committedSummary));
+        default:
+          throw new Error(`Unexpected fetch: ${requestMethod} ${url}`);
       }
-      if (requestMethod === method && url.endsWith("/history/history-1")) {
-        return mutationResponse.promise;
-      }
-      if (requestMethod === "GET" && url === `/api/periods/${periodB.id}`) {
-        return Promise.resolve(jsonResponse(periodBSummary));
-      }
-      if (requestMethod === "GET" && url === `/api/periods/${periodA.id}`) {
-        return Promise.resolve(jsonResponse(committedSummary));
-      }
-      throw new Error(`Unexpected fetch: ${requestMethod} ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
     const controller = createDashboardPageController(() => ({

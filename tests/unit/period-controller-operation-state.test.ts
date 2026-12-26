@@ -77,21 +77,23 @@ function captureUpdates(summary: PeriodSummary, failRange = false) {
   const updatedSummary = { ...summary, budgetYen: 130_000 };
   const requests: Array<{ url: string; method: string; body: unknown }> = [];
   const starts = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const firstUpdateFailed = () => failRange && requests.length === 1;
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
-    if (method === "PUT" && url === periodUrl) {
+    const request = `${method} ${url}`;
+    if (request === `PUT ${periodUrl}`) {
       requests.push({ url, method, body: JSON.parse(String(init?.body)) });
       starts[requests.length - 1].resolve();
       return Promise.resolve(
-        failRange && requests.length === 1
+        firstUpdateFailed()
           ? jsonResponse({ error: { message: "range-save-failure" } }, 500)
           : jsonResponse(updatedSummary),
       );
     }
-    if (method === "GET" && (url === "/api/periods" || url === periodUrl)) {
+    if (["GET /api/periods", `GET ${periodUrl}`].includes(request)) {
       // Failed reconciliation leaves the failed range draft available for retry.
-      if (failRange && requests.length === 1) {
+      if (firstUpdateFailed()) {
         return Promise.resolve(jsonResponse({ error: {} }, 503));
       }
       return Promise.resolve(
@@ -102,7 +104,7 @@ function captureUpdates(summary: PeriodSummary, failRange = false) {
         ),
       );
     }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
+    throw new Error(`Unexpected fetch: ${request}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   return { requests, starts, fetchMock };

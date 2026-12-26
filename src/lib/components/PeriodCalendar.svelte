@@ -52,24 +52,16 @@
   );
   const tabStopDate = $derived(focusedDate ?? initialFocusDate);
 
+  function outsidePeriod(date: string | null): boolean {
+    return date !== null && (date < startDate || date > endDate);
+  }
+
   $effect(() => {
-    if (
-      selectedDate !== null &&
-      (selectedDate < startDate || selectedDate > endDate)
-    ) {
-      selectedDate = null;
-    }
-    if (
-      focusedDate !== null &&
-      (focusedDate < startDate || focusedDate > endDate)
-    ) {
-      focusedDate = null;
-    }
+    if (outsidePeriod(selectedDate)) selectedDate = null;
+    if (outsidePeriod(focusedDate)) focusedDate = null;
   });
 
-  const hasToday = $derived(
-    today >= startDate && today <= endDate && rowsByDate.has(today),
-  );
+  const hasToday = $derived(!outsidePeriod(today) && rowsByDate.has(today));
 
   function returnToToday(): void {
     if (disabled || !hasToday) return;
@@ -84,7 +76,7 @@
   }
 
   function activateDate(payload: { readonly date: string }): void {
-    if (disabled || payload.date < startDate || payload.date > endDate) return;
+    if (disabled || outsidePeriod(payload.date)) return;
     selectedDate = payload.date;
     focusedDate = payload.date;
     requestEdit(payload);
