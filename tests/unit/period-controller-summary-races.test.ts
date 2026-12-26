@@ -211,22 +211,21 @@ it("keeps a later period PUT authoritative over an older add response", async ()
   const updatedSummary = withBudget(oldAddSummary, 12_000);
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    const method = init?.method ?? "GET";
-    if (method === "POST" && url.endsWith("/add")) {
+    const request = `${init?.method ?? "GET"} ${url}`;
+    if (request === `POST /api/periods/${period.id}/days/2026-07-12/add`) {
       addStarted.resolve();
       return addResponse.promise;
     }
-    if (method === "PUT") {
+    if (request === `PUT /api/periods/${period.id}`) {
       putStarted.resolve();
       return putResponse.promise;
     }
-    if (method === "GET" && url === "/api/periods") {
+    if (
+      ["GET /api/periods", `GET /api/periods/${period.id}`].includes(request)
+    ) {
       return Promise.resolve(jsonResponse({ error: {} }, 503));
     }
-    if (method === "GET" && url === "/api/periods/period-1") {
-      return Promise.resolve(jsonResponse({ error: {} }, 503));
-    }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
+    throw new Error(`Unexpected fetch: ${request}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   const summaryRevision = createPeriodSummaryRevision();
@@ -283,26 +282,26 @@ it("does not let add reconciliation overwrite a newer period update", async () =
   let periodGetCount = 0;
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    const method = init?.method ?? "GET";
-    if (method === "POST" && url.endsWith("/add")) {
+    const request = `${init?.method ?? "GET"} ${url}`;
+    if (request === `POST /api/periods/${period.id}/days/2026-07-12/add`) {
       return Promise.resolve(jsonResponse(addedSummary));
     }
-    if (method === "PUT") {
+    if (request === `PUT /api/periods/${period.id}`) {
       return Promise.resolve(jsonResponse(updatedSummary));
     }
-    if (method === "GET" && url === "/api/periods") {
+    if (request === "GET /api/periods") {
       return Promise.resolve(
         jsonResponse({ periods: [{ ...period, budgetYen: 12_000 }] }),
       );
     }
-    if (method === "GET" && url === "/api/periods/period-1") {
+    if (request === `GET /api/periods/${period.id}`) {
       periodGetCount += 1;
       if (periodGetCount === 1) staleRefreshStarted.resolve();
       return periodGetCount === 1
         ? staleAddRefresh.promise
         : Promise.resolve(jsonResponse(updatedSummary));
     }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
+    throw new Error(`Unexpected fetch: ${request}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   const periodController = createPeriodController(

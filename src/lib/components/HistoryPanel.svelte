@@ -30,11 +30,9 @@
     }) => Promise<HistoryActionResult>;
   };
 
-  type RetryOperation = { readonly date: string };
-  type EditOperation = { readonly date: string; readonly historyId: string };
-  type DeleteOperation = {
-    readonly date: string;
-    readonly historyId: string;
+  type HistoryOperation = { readonly date: string };
+  type EditOperation = HistoryOperation & { readonly historyId: string };
+  type DeleteOperation = EditOperation & {
     readonly nextHistoryId: string | null;
     readonly previousHistoryId: string | null;
   };
@@ -71,13 +69,16 @@
   let deleteFailureMessage = $state<string | null>(null);
   let deleteSuccessMessage = $state<string | null>(null);
   let saveSuccessHistoryId = $state<string | null>(null);
-  let activeRetry = $state.raw<RetryOperation | null>(null);
+  let activeRetry = $state.raw<HistoryOperation | null>(null);
   let activeEdit = $state.raw<EditOperation | null>(null);
   let activeDelete = $state.raw<DeleteOperation | null>(null);
   let historyHeading = $state<HTMLHeadingElement | null>(null);
   let missingEditHeading = $state<HTMLHeadingElement | null>(null);
   let missingDeleteHeading = $state<HTMLHeadingElement | null>(null);
 
+  const openDate = $derived(isOpen ? date : null);
+  const retryPending = $derived(loading || activeRetry != null);
+  const retryDate = $derived(retryPending ? null : date);
   const missingEdit = $derived(
     isOpen &&
       editingHistoryId != null &&
@@ -224,13 +225,39 @@
     clearDeleteSuccess();
   }
 
+  function ownsOperation(
+    operation: HistoryOperation,
+    active: HistoryOperation | null,
+  ): boolean {
+    return active === operation && openDate === operation.date;
+  }
+
+  function pendingAfterSettlement(
+    pending: string | null,
+    historyId: string,
+    owned: boolean,
+  ): string | null {
+    return owned || pending === historyId ? null : pending;
+  }
+
+  function settleEdit(historyId: string, result: HistoryActionResult): void {
+    activeEdit = null;
+    if (result.kind === "failure") {
+      editFailureHistoryId = historyId;
+      editingHistoryId = historyId;
+    } else {
+      editSource = null;
+      if (result.kind === "success") saveSuccessHistoryId = historyId;
+    }
+  }
+
   async function saveEdit(
     historyId: string,
     inputYen: number,
   ): Promise<HistoryActionResult> {
-    if (!isOpen || date == null) return { kind: "ignored" };
+    if (openDate == null) return { kind: "ignored" };
     editFailureHistoryId = null;
-    const operation: EditOperation = { date, historyId };
+    const operation: EditOperation = { date: openDate, historyId };
     activeEdit = operation;
     pendingSaveHistoryId = historyId;
     editingHistoryId = null;
@@ -239,31 +266,20 @@
       inputYen,
       memo: editDraft.memo,
     });
-    if (activeEdit !== operation || !isOpen || date !== operation.date) {
-      if (pendingSaveHistoryId === historyId) {
-        pendingSaveHistoryId = null;
-      }
-      return { kind: "ignored" };
-    }
-    activeEdit = null;
-    pendingSaveHistoryId = null;
-    if (result.kind === "failure") {
-      editFailureHistoryId = historyId;
-      editingHistoryId = historyId;
-    } else {
-      editSource = null;
-      if (result.kind === "success") saveSuccessHistoryId = historyId;
-    }
+    const owned = ownsOperation(operation, activeEdit);
+    pendingSaveHistoryId = pendingAfterSettlement(
+      pendingSaveHistoryId,
+      historyId,
+      owned,
+    );
+    if (!owned) return { kind: "ignored" };
+    settleEdit(historyId, result);
     return result;
   }
 
-  async function restoreDeletedFocus(
+  function deletedRowFocusTarget(
     operation: DeleteOperation,
-  ): Promise<void> {
-    await tick();
-    if (activeDelete !== operation || !isOpen || date !== operation.date) {
-      return;
-    }
+  ): HTMLElement | null {
     const editButtons = [
       ...(historyHeading
         ?.closest(".history-panel")
@@ -275,11 +291,20 @@
       editButtons.find(
         (button) => button.dataset.historyEditId === historyId,
       ) ?? null;
-    const focusTarget =
+    return (
       findEditButton(operation.nextHistoryId) ??
       findEditButton(operation.previousHistoryId) ??
-      historyHeading;
-    focusTarget?.focus();
+      historyHeading
+    );
+  }
+
+  async function restoreDeletedFocus(
+    operation: DeleteOperation,
+  ): Promise<void> {
+    await tick();
+    if (ownsOperation(operation, activeDelete)) {
+      deletedRowFocusTarget(operation)?.focus();
+    }
   }
 
   function settleDelete(
@@ -299,50 +324,60 @@
     return false;
   }
 
-  async function removeHistory(
-    historyId: string,
-  ): Promise<HistoryActionResult> {
-    if (!isOpen || date == null) {
-      return { kind: "ignored" };
-    }
+  function createDeleteOperation(historyId: string): DeleteOperation | null {
+    if (openDate == null) return null;
     const historyIndex = histories.findIndex(
       (history) => history.id === historyId,
     );
-    if (historyIndex === -1) {
-      return { kind: "ignored" };
-    }
-    const operation: DeleteOperation = {
-      date,
+    if (historyIndex === -1) return null;
+    return {
+      date: openDate,
       historyId,
-      nextHistoryId: histories[historyIndex + 1]?.id ?? null,
-      previousHistoryId: histories[historyIndex - 1]?.id ?? null,
+      nextHistoryId: historyIdAt(historyIndex + 1),
+      previousHistoryId: historyIdAt(historyIndex - 1),
     };
+  }
+
+  function historyIdAt(index: number): string | null {
+    return histories[index]?.id ?? null;
+  }
+
+  async function finishDelete(
+    operation: DeleteOperation,
+    result: HistoryActionResult,
+  ): Promise<void> {
+    await tick();
+    if (settleDelete(operation, result)) await restoreDeletedFocus(operation);
+    if (activeDelete === operation) activeDelete = null;
+  }
+
+  async function removeHistory(
+    historyId: string,
+  ): Promise<HistoryActionResult> {
+    const operation = createDeleteOperation(historyId);
+    if (!operation) return { kind: "ignored" };
     activeDelete = operation;
     pendingDeleteHistoryId = historyId;
     deleteFailureHistoryId = null;
     deleteFailureMessage = null;
     const result = await deleteHistory({ historyId });
-    if (activeDelete !== operation || !isOpen || date !== operation.date) {
-      if (pendingDeleteHistoryId === historyId) {
-        pendingDeleteHistoryId = null;
-      }
-      return { kind: "ignored" };
-    }
-    pendingDeleteHistoryId = null;
-    await tick();
-    if (settleDelete(operation, result)) await restoreDeletedFocus(operation);
-    if (activeDelete === operation) {
-      activeDelete = null;
-    }
+    const owned = ownsOperation(operation, activeDelete);
+    pendingDeleteHistoryId = pendingAfterSettlement(
+      pendingDeleteHistoryId,
+      historyId,
+      owned,
+    );
+    if (!owned) return { kind: "ignored" };
+    await finishDelete(operation, result);
     return result;
   }
 
   async function retry(): Promise<void> {
-    if (date == null || loading || activeRetry != null) return;
-    const operation: RetryOperation = { date };
+    if (retryDate == null) return;
+    const operation: HistoryOperation = { date: retryDate };
     activeRetry = operation;
-    const result = await retryHistory(date);
-    if (activeRetry !== operation || !isOpen || date !== operation.date) return;
+    const result = await retryHistory(operation.date);
+    if (!ownsOperation(operation, activeRetry)) return;
     activeRetry = null;
     if (result.kind === "success") {
       await tick();
@@ -447,7 +482,7 @@
       variant="outline"
       class="justify-self-start aria-disabled:cursor-wait"
       type="button"
-      aria-disabled={loading || activeRetry != null}
+      aria-disabled={retryPending}
       onclick={retry}
     >
       {activeRetry != null ? "再試行中..." : "履歴を再試行"}

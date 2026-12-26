@@ -135,19 +135,18 @@ it("runs a newer add after an active history mutation", async () => {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
-    if (method === "PATCH") {
-      return staleMutationResponse.promise;
+    switch (`${method} ${url}`) {
+      case "PATCH /api/periods/period-1/days/2026-07-12/history/history-1":
+        return staleMutationResponse.promise;
+      case "POST /api/periods/period-1/days/2026-07-13/add":
+      case "GET /api/periods/period-1":
+        return Promise.resolve(jsonResponse(latestSummary));
+      case "GET /api/periods/period-1/days/2026-07-12/history":
+      case "GET /api/periods/period-1/days/2026-07-13/history":
+        return Promise.resolve(jsonResponse({ histories: [] }));
+      default:
+        throw new Error(`Unexpected fetch: ${method} ${url}`);
     }
-    if (method === "POST" && url.endsWith("/add")) {
-      return Promise.resolve(jsonResponse(latestSummary));
-    }
-    if (method === "GET" && url === "/api/periods/period-1") {
-      return Promise.resolve(jsonResponse(latestSummary));
-    }
-    if (method === "GET" && url.endsWith("/history")) {
-      return Promise.resolve(jsonResponse({ histories: [] }));
-    }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   let summary = createSingleDaySummary("period-1", "2026-07-12", 0);

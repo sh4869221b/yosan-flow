@@ -249,6 +249,16 @@ it.each(["list", "missing", "summary", "mismatch"] as const)(
   "retains recovery on GET failure: %s",
   async (failure) => {
     const requests: string[] = [];
+    const listResponse =
+      failure === "list"
+        ? jsonResponse({ error: { message: "list unavailable" } }, 503)
+        : jsonResponse({
+            periods: failure === "missing" ? [period] : [period, createdPeriod],
+          });
+    const createdSummaryResponse =
+      failure === "mismatch"
+        ? jsonResponse({ ...createdSummary, periodId: period.id })
+        : jsonResponse({ error: { message: "summary unavailable" } }, 503);
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -259,27 +269,10 @@ it.each(["list", "missing", "summary", "mismatch"] as const)(
           return Promise.resolve(jsonResponse({ id: createdPeriod.id }));
         }
         if (url === "/api/periods") {
-          if (failure === "list") {
-            return Promise.resolve(
-              jsonResponse({ error: { message: "list unavailable" } }, 503),
-            );
-          }
-          return Promise.resolve(
-            jsonResponse({
-              periods:
-                failure === "missing" ? [period] : [period, createdPeriod],
-            }),
-          );
+          return Promise.resolve(listResponse.clone());
         }
         if (url === `/api/periods/${createdPeriod.id}`) {
-          return Promise.resolve(
-            failure === "mismatch"
-              ? jsonResponse({ ...createdSummary, periodId: period.id })
-              : jsonResponse(
-                  { error: { message: "summary unavailable" } },
-                  503,
-                ),
-          );
+          return Promise.resolve(createdSummaryResponse.clone());
         }
         if (url === `/api/periods/${period.id}`) {
           return Promise.resolve(jsonResponse(createSummary(0)));

@@ -68,7 +68,7 @@ describe("period update API parser", () => {
       message: "fallback",
     });
   });
-  it("accepts the stable code independently of message and rejects invalid ownership", async () => {
+  it("recognizes the confirmation code and rejects malformed or unrelated periods", async () => {
     const parse = (body: unknown) =>
       Effect.runPromise(
         parsePeriodUpdateResponseEffect(jsonResponse(body, 409), "fallback"),
@@ -84,6 +84,14 @@ describe("period update API parser", () => {
     ).toEqual({ kind: "confirmation-required", proposal });
     for (const invalid of [
       { ...proposal, previous: null },
+      { ...proposal, next: { ...proposal.next, after: null } },
+      {
+        ...proposal,
+        previous: {
+          ...proposal.previous,
+          before: { ...proposal.previous.before, budgetYen: "10000" },
+        },
+      },
       { ...proposal, editedPeriodId: "unrelated" },
       {
         ...proposal,

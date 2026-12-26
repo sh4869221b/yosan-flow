@@ -15,10 +15,10 @@ Renovate can update the exact npm dependency.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm fallow                       # human combined report; exits 1 with retained findings
+pnpm fallow                       # human combined report, including advisory targets
 pnpm fallow:dead-code             # currently no findings
 pnpm fallow:dupes                 # currently no clone groups
-pnpm fallow:health                # currently exits 1: existing findings
+pnpm fallow:health                # currently no findings above threshold
 pnpm fallow:ci                    # CI gate: zero new findings; every baseline entry matched
 ```
 
@@ -652,6 +652,14 @@ distinct invalidating inputs and share the conflict and unchanged-period
 assertions. The period update fallback and the fake's old history insert no
 longer exceed the health threshold. The create panel's submit handler dropped
 from high to moderate, leaving 44 estimated health findings.
+
+The 44 remaining estimates covered 22 UI callbacks, 10 dashboard functions
+and 12 test helpers or scenarios. Sharing focus ownership and validation,
+separating mutation settlement from refresh, and simplifying fixture and
+request matching cleared those findings in the raw 3.59.1 report. Both
+health count maps are now empty. The thresholds, advisory target keys and
+static coverage model are unchanged. Browser tests check the UI flows,
+which the static estimate treats as uncovered.
 
 ## Native baseline files and review workflow
 

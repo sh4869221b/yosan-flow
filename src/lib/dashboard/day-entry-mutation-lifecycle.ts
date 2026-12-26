@@ -94,6 +94,31 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
     const submittedDate = payload.date;
     const submittedSelectionSequence = dependencies.getSelectionSequence();
     const submittedSessionChanged = modalSessionChanged;
+
+    const ownsHistorySelection = (): boolean => {
+      return (
+        dependencies.getSelectedPeriodId() === selectedPeriodId &&
+        (submittedGeneration === modalGeneration ||
+          dependencies.getSelectedDate() === submittedDate)
+      );
+    };
+
+    const closeAfterSuccessfulSave = (): void => {
+      if (submittedGeneration !== modalGeneration) return;
+      if (
+        dependencies.getModalOpen() &&
+        dependencies.getSelectedPeriodId() === selectedPeriodId &&
+        dependencies.getSelectedDate() === submittedDate &&
+        dependencies.getSelectionSequence() === submittedSelectionSequence
+      ) {
+        dependencies.publishSaveSuccess({
+          periodId: selectedPeriodId,
+          date: submittedDate,
+        });
+      }
+      dependencies.closeModal("success");
+    };
+
     return Effect.gen(function* () {
       if (submittedGeneration === modalGeneration) {
         dependencies.setSaving(true);
@@ -163,10 +188,7 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
               }
             }
             const shouldRefreshHistory =
-              result._tag === "Success" &&
-              dependencies.getSelectedPeriodId() === selectedPeriodId &&
-              (submittedGeneration === modalGeneration ||
-                dependencies.getSelectedDate() === submittedDate);
+              result._tag === "Success" && ownsHistorySelection();
             const bestSummary = submissionTracker.getBest(
               selectedPeriodId,
               dependencies.getHistoryMutationSequence(selectedPeriodId),
@@ -175,24 +197,7 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
             if (remainingSubmissions === 0) {
               submissionTracker.clearBest(selectedPeriodId);
             }
-            if (
-              result._tag === "Success" &&
-              submittedGeneration === modalGeneration
-            ) {
-              if (
-                dependencies.getModalOpen() &&
-                dependencies.getSelectedPeriodId() === selectedPeriodId &&
-                dependencies.getSelectedDate() === submittedDate &&
-                dependencies.getSelectionSequence() ===
-                  submittedSelectionSequence
-              ) {
-                dependencies.publishSaveSuccess({
-                  periodId: selectedPeriodId,
-                  date: submittedDate,
-                });
-              }
-              dependencies.closeModal("success");
-            }
+            if (result._tag === "Success") closeAfterSuccessfulSave();
             return { remainingSubmissions, shouldRefreshHistory };
           }),
         )
@@ -211,12 +216,7 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
       ) {
         yield* reconcileSummaryEffect(selectedPeriodId);
       }
-      if (
-        outcome.shouldRefreshHistory &&
-        dependencies.getSelectedPeriodId() === selectedPeriodId &&
-        (submittedGeneration === modalGeneration ||
-          dependencies.getSelectedDate() === submittedDate)
-      ) {
+      if (outcome.shouldRefreshHistory && ownsHistorySelection()) {
         const sessionChanged =
           submittedGeneration === modalGeneration
             ? submittedSessionChanged

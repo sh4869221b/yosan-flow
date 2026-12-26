@@ -8,7 +8,6 @@
   import DashboardWorkspace from "#lib/components/dashboard/DashboardWorkspace.svelte";
   import "#lib/components/dashboard/dashboard-shell.css";
   import DayEntryModal from "#lib/components/DayEntryModal.svelte";
-  import type { DayEntryCloseReason } from "#lib/dashboard/controller-types.ts";
   import type { PageProps } from "./$types";
 
   type DayEntryOrigin = {
@@ -68,34 +67,24 @@
     dayEntryOrigin = origin;
   }
 
-  function restoreDayEntryFocus(
-    event: Event,
-    reason: DayEntryCloseReason | null,
-  ): void {
+  function restoreDayEntryFocus(event: Event): void {
     event.preventDefault();
     const origin = dayEntryOrigin;
     dayEntryOrigin = null;
-    if (reason === "period-change") {
-      return;
-    }
-    if (
-      origin?.periodId === controller.selectedPeriodId &&
-      origin.element?.isConnected
-    ) {
-      origin.element.focus();
-      return;
-    }
-    for (const selector of [
-      "#period-calendar-heading",
-      '[data-testid="period-select"]',
-      "#empty-period-heading",
-    ]) {
-      const target = document.querySelector<HTMLElement>(selector);
-      if (target?.isConnected) {
-        target.focus();
-        return;
-      }
-    }
+    if (controller.dayEntryCloseReason === "period-change") return;
+    const trigger =
+      origin?.periodId === controller.selectedPeriodId ? origin.element : null;
+    focusDayEntryTarget(trigger);
+  }
+
+  function focusDayEntryTarget(trigger: HTMLElement | null): void {
+    const target = [
+      trigger,
+      document.getElementById("period-calendar-heading"),
+      document.querySelector<HTMLElement>('[data-testid="period-select"]'),
+      document.getElementById("empty-period-heading"),
+    ].find((element) => element?.isConnected);
+    target?.focus();
   }
 </script>
 
@@ -130,8 +119,7 @@
     previewRecommendedYen={controller.modalPreviewRecommendedYen}
     previewError={controller.modalPreviewError}
     close={controller.closeDayEntry}
-    onCloseAutoFocus={(event) =>
-      restoreDayEntryFocus(event, controller.dayEntryCloseReason)}
+    onCloseAutoFocus={restoreDayEntryFocus}
     save={controller.submitDayEntry}
     retryHistory={controller.retryHistory}
     updateHistory={controller.updateHistory}

@@ -6,6 +6,7 @@ import type {
   PeriodBoundaryUpdateProposal,
   PeriodSnapshot,
   PeriodUpdateRequest,
+  PeriodUpdateValues,
 } from "#lib/server/services/period-update/period-update-types.ts";
 
 export type { PeriodBoundaryUpdateProposal, PeriodUpdateRequest };
@@ -40,19 +41,26 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function parseStatus(value: unknown): PeriodSnapshot["status"] | null {
-  return value === "active" || value === "closed" ? value : null;
+function isPeriodStatus(value: unknown): value is PeriodSnapshot["status"] {
+  return value === "active" || value === "closed";
+}
+
+function hasPeriodValues(
+  value: JsonObject,
+): value is JsonObject & PeriodUpdateValues {
+  return (
+    isString(value.startDate) &&
+    isString(value.endDate) &&
+    isNumber(value.budgetYen)
+  );
 }
 
 function parseSnapshot(value: unknown): PeriodSnapshot | null {
   if (!isReadonlyObject(value)) return null;
-  const status = parseStatus(value.status);
+  const period = parseBoundaryFields(value);
   if (
-    !isString(value.id) ||
-    !isString(value.startDate) ||
-    !isString(value.endDate) ||
-    !isNumber(value.budgetYen) ||
-    status == null ||
+    period == null ||
+    !isPeriodStatus(value.status) ||
     (value.predecessorPeriodId !== null &&
       !isString(value.predecessorPeriodId)) ||
     !isString(value.createdAt) ||
@@ -61,25 +69,16 @@ function parseSnapshot(value: unknown): PeriodSnapshot | null {
     return null;
   }
   return {
-    id: value.id,
-    startDate: value.startDate,
-    endDate: value.endDate,
-    budgetYen: value.budgetYen,
-    status,
+    ...period,
+    status: value.status,
     predecessorPeriodId: value.predecessorPeriodId,
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   };
 }
 
-function parseAfter(value: unknown): PeriodBoundaryAfter | null {
-  if (
-    !isReadonlyObject(value) ||
-    !isString(value.id) ||
-    !isString(value.startDate) ||
-    !isString(value.endDate) ||
-    !isNumber(value.budgetYen)
-  ) {
+function parseBoundaryFields(value: JsonObject): PeriodBoundaryAfter | null {
+  if (!isString(value.id) || !hasPeriodValues(value)) {
     return null;
   }
   return {
@@ -91,9 +90,9 @@ function parseAfter(value: unknown): PeriodBoundaryAfter | null {
 }
 
 function parseProposalSide(value: unknown) {
-  if (!isReadonlyObject(value)) return null;
+  if (!isReadonlyObject(value) || !isReadonlyObject(value.after)) return null;
   const before = parseSnapshot(value.before);
-  const after = parseAfter(value.after);
+  const after = parseBoundaryFields(value.after);
   return before == null || after == null ? null : { before, after };
 }
 
@@ -163,10 +162,8 @@ function isPeriodSummary(value: unknown): value is PeriodSummary {
   return (
     isReadonlyObject(value) &&
     isString(value.periodId) &&
-    isString(value.startDate) &&
-    isString(value.endDate) &&
-    isNumber(value.budgetYen) &&
-    (value.status === "active" || value.status === "closed") &&
+    hasPeriodValues(value) &&
+    isPeriodStatus(value.status) &&
     hasNumberFields(value, [
       "periodLengthDays",
       "spentToDateYen",

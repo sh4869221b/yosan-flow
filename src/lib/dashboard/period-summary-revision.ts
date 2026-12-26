@@ -60,6 +60,25 @@ export function createPeriodSummaryRevision(
   const mutationQueues = new Map<string, MutationQueue>();
   const revisions = new Map<string, number>();
 
+  function dequeueNextMutationBatch(queue: MutationQueue): MutationWaiter[] {
+    let firstWaiter = queue.waiting.shift();
+    while (firstWaiter?.cancelled) {
+      firstWaiter = queue.waiting.shift();
+    }
+    if (firstWaiter == null) return [];
+
+    const nextWaiters = [firstWaiter];
+    if (firstWaiter.kind === "add") {
+      while (queue.waiting[0]?.kind === "add") {
+        const nextWaiter = queue.waiting.shift();
+        if (nextWaiter != null && !nextWaiter.cancelled) {
+          nextWaiters.push(nextWaiter);
+        }
+      }
+    }
+    return nextWaiters;
+  }
+
   function grantMutationSlot(
     periodId: string,
     queue: MutationQueue,
@@ -72,24 +91,12 @@ export function createPeriodSummaryRevision(
       released = true;
       queue.activeCount -= 1;
       if (queue.activeCount > 0) return;
-      let firstWaiter = queue.waiting.shift();
-      while (firstWaiter?.cancelled) {
-        firstWaiter = queue.waiting.shift();
-      }
-      if (firstWaiter == null) {
+      const nextWaiters = dequeueNextMutationBatch(queue);
+      if (nextWaiters.length === 0) {
         mutationQueues.delete(periodId);
         return;
       }
-      queue.activeKind = firstWaiter.kind;
-      const nextWaiters = [firstWaiter];
-      if (firstWaiter.kind === "add") {
-        while (queue.waiting[0]?.kind === "add") {
-          const nextWaiter = queue.waiting.shift();
-          if (nextWaiter != null && !nextWaiter.cancelled) {
-            nextWaiters.push(nextWaiter);
-          }
-        }
-      }
+      queue.activeKind = nextWaiters[0].kind;
       queue.activeCount = nextWaiters.length;
       for (const nextWaiter of nextWaiters) {
         grantMutationSlot(periodId, queue, nextWaiter);

@@ -33,6 +33,43 @@ it("publishes the owner's revision before a queued mutation captures it", () => 
   expect(capturedRevision).toBe(1);
 });
 
+it("starts consecutive queued adds together and waits for both before editing history", () => {
+  const scheduler = new ControlledScheduler();
+  const dispatcher = scheduler.makeDispatcher();
+  const revision = createPeriodSummaryRevision();
+  const saved = Effect.runSync(Deferred.make<void>());
+  const added = Effect.runSync(Deferred.make<void>());
+  const started: string[] = [];
+  function enqueue(
+    kind: "period" | "add" | "history",
+    name: string,
+    wait = Effect.void,
+  ) {
+    Effect.runFork(
+      revision.withMutationSlot(
+        "period-1",
+        kind,
+        Effect.sync(() => started.push(name)).pipe(Effect.andThen(wait)),
+      ),
+      { scheduler },
+    );
+  }
+
+  enqueue("period", "save", Deferred.await(saved));
+  enqueue("add", "first", Deferred.await(added));
+  enqueue("add", "second");
+  enqueue("history", "edit");
+  expect(started).toEqual(["save"]);
+
+  Effect.runSync(Deferred.succeed(saved, undefined));
+  dispatcher.flush();
+  expect(started).toEqual(["save", "first", "second"]);
+
+  Effect.runSync(Deferred.succeed(added, undefined));
+  dispatcher.flush();
+  expect(started).toEqual(["save", "first", "second", "edit"]);
+});
+
 it.each([
   {
     kind: "failure",

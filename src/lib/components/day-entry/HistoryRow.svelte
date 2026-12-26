@@ -90,7 +90,9 @@
   let shouldFocusAmount = $state(false);
   let shouldFocusDeleteCancel = $state(false);
 
-  const isPending = $derived(submitting || isMutating || isSaving);
+  const historyEditPending = $derived(isMutating || isSaving);
+  const isPending = $derived(submitting || historyEditPending);
+  const saveUnavailable = $derived(isPending || mutationUnavailable);
   const isDeletePending = $derived(deleting || isDeleting);
   const createdAt = $derived(new Date(history.createdAt));
   const createdAtLabel = $derived(
@@ -112,7 +114,7 @@
   });
 
   $effect(() => {
-    if (!pendingInteraction || !(isEditing || isSaving || isMutating)) return;
+    if (!pendingInteraction || !(isEditing || historyEditPending)) return;
     // Abort all three capture listeners when the operation or row goes away.
     const options = { capture: true, signal: getAbortSignal() };
     window.addEventListener("focusin", pendingInteraction, options);
@@ -196,28 +198,19 @@
 
   function restoreFailureFocus(
     submitFocusElement: Element | null,
-    submitFocusTarget: EditFocusTarget | null,
+    submitFocusTarget: EditFocusTarget,
     focusMovedWhilePending: boolean,
   ): void {
-    if (
-      submitFocusTarget == null ||
-      submitFocusElement?.isConnected ||
-      focusMovedWhilePending
-    ) {
+    if (submitFocusElement?.isConnected || focusMovedWhilePending) {
       return;
     }
-    if (submitFocusTarget === "amount") {
-      amountInput?.focus();
-    } else if (submitFocusTarget === "memo") {
-      memoInput?.focus();
-    } else {
-      saveButton?.focus();
-    }
+    const targets = { amount: amountInput, memo: memoInput, save: saveButton };
+    targets[submitFocusTarget]?.focus();
   }
 
   async function handleSaveEdit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (isPending || mutationUnavailable) {
+    if (saveUnavailable) {
       return;
     }
     const parsed = editInputValue;
@@ -248,12 +241,27 @@
       pendingInteraction = null;
       submitting = false;
     }
+    await settleSaveFocus(
+      result,
+      submitFocusElement,
+      submitFocusTarget,
+      focusMovedWhilePending,
+    );
+  }
+
+  async function settleSaveFocus(
+    result: HistoryActionResult,
+    submitFocusElement: Element | null,
+    submitFocusTarget: EditFocusTarget | null,
+    focusMovedWhilePending: boolean,
+  ): Promise<void> {
     if (result.kind === "success") {
       await tick();
       editButton?.focus();
     } else if (result.kind === "failure") {
       saveError = result.message;
       await tick();
+      if (submitFocusTarget == null) return;
       restoreFailureFocus(
         submitFocusElement,
         submitFocusTarget,
@@ -354,7 +362,7 @@
       <Button
         bind:ref={saveButton}
         type="submit"
-        disabled={isPending || mutationUnavailable}
+        disabled={saveUnavailable}
         onfocus={(event) => captureEditFocus("save", event.currentTarget)}
         onkeydown={handleEditKeydown}
       >

@@ -34,22 +34,24 @@ describe("dashboard history mutation races", () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? "GET";
-      if (method === "POST" && url.endsWith("/add")) {
-        return Promise.resolve(jsonResponse(staleSummary));
+      switch (`${method} ${url}`) {
+        case "POST /api/periods/period-1/days/2026-07-12/add":
+          return Promise.resolve(jsonResponse(staleSummary));
+        case "GET /api/periods/period-1":
+          return staleRefresh.promise;
+        case "GET /api/periods/period-1/days/2026-07-12/history":
+          return Promise.resolve(jsonResponse({ histories: currentHistories }));
+        case "PATCH /api/periods/period-1/days/2026-07-12/history/history-1":
+          currentHistories = [editedHistory];
+          return Promise.resolve(
+            jsonResponse({
+              summary: editedSummary,
+              histories: currentHistories,
+            }),
+          );
+        default:
+          throw new Error(`Unexpected fetch: ${method} ${url}`);
       }
-      if (method === "GET" && url === "/api/periods/period-1") {
-        return staleRefresh.promise;
-      }
-      if (method === "GET" && url.endsWith("/history")) {
-        return Promise.resolve(jsonResponse({ histories: currentHistories }));
-      }
-      if (method === "PATCH") {
-        currentHistories = [editedHistory];
-        return Promise.resolve(
-          jsonResponse({ summary: editedSummary, histories: currentHistories }),
-        );
-      }
-      throw new Error(`Unexpected fetch: ${method} ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
     let summary = createSingleDaySummary("period-1", "2026-07-12", 0);

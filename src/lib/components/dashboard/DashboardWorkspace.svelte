@@ -14,6 +14,7 @@
   import type { DaySaveSuccess } from "#lib/dashboard/controller-types.ts";
 
   type Controller = ReturnType<typeof createDashboardPageController>;
+  type CreateSurface = "initial" | "additional";
 
   type Props = {
     controller: Controller;
@@ -38,10 +39,10 @@
   let additionalCreateOpen = $state(false);
   let focusCreatedPeriodOnClose = false;
   let initialCreateActive = $state(false);
-  let createFocusIntent = $state<"initial" | "additional" | null>(null);
+  let createFocusIntent = $state<CreateSurface | null>(null);
   let createSourceElement: HTMLElement | null = null;
 
-  function submitCreate(surface: "initial" | "additional"): void {
+  function submitCreate(surface: CreateSurface): void {
     createFocusIntent = surface;
     createSourceElement =
       document.activeElement instanceof HTMLElement
@@ -51,7 +52,7 @@
     controller.createInitialPeriod();
   }
 
-  function retryCreate(surface: "initial" | "additional"): void {
+  function retryCreate(surface: CreateSurface): void {
     createFocusIntent = surface;
     controller.refreshCreatedPeriod();
   }
@@ -73,6 +74,10 @@
     );
   }
 
+  function focusSelectedPeriod(): void {
+    document.getElementById("selected-period-heading")?.focus();
+  }
+
   function selectPeriod(payload: { readonly periodId: string }): void {
     createFocusIntent = null;
     requestedPeriodId = payload.periodId;
@@ -80,11 +85,14 @@
     controller.handleSelectPeriod(payload);
   }
 
-  function retrySummary(): void {
-    const periodId =
-      requestedPeriodId ??
+  const retryPeriodId = $derived(
+    requestedPeriodId ??
       controller.selectedPeriodId ??
-      controller.periods[0]?.id;
+      controller.periods[0]?.id,
+  );
+
+  function retrySummary(): void {
+    const periodId = retryPeriodId;
     if (!periodId) return;
     requestedPeriodId = periodId;
     focusIntent = "retry";
@@ -96,14 +104,15 @@
       today >= controller.summary.startDate &&
       today <= controller.summary.endDate,
   );
-  const todayEntryDisabled = $derived(
+  const displayedPeriodId = $derived(controller.summary?.periodId);
+  const dayEntryDisabled = $derived(
     controller.summaryLoading ||
       controller.periodInteractionDisabled ||
-      controller.summary?.periodId !== controller.selectedPeriodId,
+      displayedPeriodId !== controller.selectedPeriodId,
   );
 
   function requestTodayEntry(event: MouseEvent): void {
-    if (!todayInPeriod || todayEntryDisabled) return;
+    if (!todayInPeriod) return;
     requestCalendarDayEntry(
       { date: today },
       event.currentTarget as HTMLElement,
@@ -115,13 +124,7 @@
     origin?: HTMLElement,
   ): void {
     const summary = controller.summary;
-    if (
-      controller.summaryLoading ||
-      controller.periodInteractionDisabled ||
-      summary?.periodId !== controller.selectedPeriodId
-    ) {
-      return;
-    }
+    if (!summary || dayEntryDisabled) return;
     onDayEntryRequested({
       date: payload.date,
       periodId: summary.periodId,
@@ -134,64 +137,48 @@
     controller.openDayEntry(payload);
   }
 
-  $effect(() => {
-    if (!focusIntent || controller.summaryLoading) return;
-
-    if (controller.summaryError) {
-      focusTarget(
-        focusIntent === "retry"
-          ? "#page-error-heading"
-          : '[data-testid="period-select"]',
-      );
-      focusIntent = null;
-      return;
-    }
-
-    if (
-      requestedPeriodId &&
-      controller.summary?.periodId === requestedPeriodId
-    ) {
-      focusTarget("#selected-period-heading");
-      focusIntent = null;
-    }
+  const summaryFocusTarget = $derived.by(() => {
+    if (controller.summaryError)
+      return focusIntent === "retry"
+        ? "#page-error-heading"
+        : '[data-testid="period-select"]';
+    return displayedPeriodId === requestedPeriodId
+      ? "#selected-period-heading"
+      : null;
   });
 
-  function restoreCreatedFocus(
-    surface: "initial" | "additional",
-    periodId: string | null,
-    succeeded: boolean,
-    pending: boolean,
-    error: string | null,
-  ): void {
+  $effect(() => {
+    if (!focusIntent || controller.summaryLoading || !summaryFocusTarget)
+      return;
+    focusTarget(summaryFocusTarget);
+    focusIntent = null;
+  });
+
+  const createBusy = $derived(
+    controller.createSaving || controller.createdRefreshing,
+  );
+  const createSurfaceOpen = $derived(
+    createFocusIntent === "initial" || additionalCreateOpen,
+  );
+  const selectedCreatedPeriodId = $derived(
+    !controller.createdRefreshPending &&
+      controller.selectedPeriodId === controller.createdPeriodId &&
+      displayedPeriodId === controller.createdPeriodId
+      ? controller.createdPeriodId
+      : null,
+  );
+
+  function showCreatedPeriod(surface: CreateSurface): void {
+    if (surface === "additional" && additionalCreatePanel?.isMobile()) {
+      focusCreatedPeriodOnClose = true;
+      additionalCreateOpen = false;
+    } else {
+      focusSelectedPeriod();
+    }
+  }
+
+  function restoreCreateSource(): void {
     if (
-      succeeded &&
-      !controller.createdRefreshPending &&
-      controller.createdPeriodId === periodId &&
-      controller.selectedPeriodId === periodId &&
-      controller.summary?.periodId === periodId
-    ) {
-      if (surface === "additional" && additionalCreatePanel?.isMobile()) {
-        focusCreatedPeriodOnClose = true;
-        additionalCreateOpen = false;
-      } else {
-        document.getElementById("selected-period-heading")?.focus();
-      }
-    } else if (
-      pending &&
-      error &&
-      controller.createdRefreshPending &&
-      controller.createdPeriodId === periodId
-    ) {
-      document
-        .getElementById(
-          surface === "initial"
-            ? "initial-period-created-heading"
-            : "create-period-created-heading",
-        )
-        ?.focus();
-    } else if (
-      !pending &&
-      error &&
       document.activeElement === document.body &&
       createSourceElement?.isConnected
     ) {
@@ -199,33 +186,39 @@
     }
   }
 
+  // Capture the result before tick and recheck ownership against the rendered period.
+  function captureCreateFocus(surface: CreateSurface): () => void {
+    if (!controller.createError) {
+      const periodId = selectedCreatedPeriodId;
+      return () => {
+        if (periodId !== null && selectedCreatedPeriodId === periodId)
+          showCreatedPeriod(surface);
+      };
+    }
+    if (!controller.createdRefreshPending) return restoreCreateSource;
+    const periodId = controller.createdPeriodId;
+    const heading =
+      surface === "initial"
+        ? "initial-period-created-heading"
+        : "create-period-created-heading";
+    return () => {
+      if (
+        controller.createdRefreshPending &&
+        controller.createdPeriodId === periodId
+      )
+        document.getElementById(heading)?.focus();
+    };
+  }
+
   $effect(() => {
     const surface = createFocusIntent;
-    if (!surface || controller.createSaving || controller.createdRefreshing)
-      return;
-    const periodId = controller.createdPeriodId;
-    const pending = controller.createdRefreshPending;
-    const error = controller.createError;
-    const succeeded =
-      !pending &&
-      !error &&
-      periodId != null &&
-      controller.selectedPeriodId === periodId &&
-      controller.summary?.periodId === periodId;
-    if (!pending) initialCreateActive = false;
+    if (!surface || createBusy) return;
+    const restore = captureCreateFocus(surface);
+    if (!controller.createdRefreshPending) initialCreateActive = false;
 
     void tick().then(() => {
-      if (
-        createFocusIntent !== surface ||
-        controller.createSaving ||
-        controller.createdRefreshing
-      )
-        return;
-      if (surface === "additional" && !additionalCreateOpen) {
-        createFocusIntent = null;
-        return;
-      }
-      restoreCreatedFocus(surface, periodId, succeeded, pending, error);
+      if (createFocusIntent !== surface || createBusy) return;
+      if (createSurfaceOpen) restore();
       createFocusIntent = null;
     });
   });
@@ -235,7 +228,7 @@
   {#if todayInPeriod}
     <Button
       type="button"
-      disabled={todayEntryDisabled}
+      disabled={dayEntryDisabled}
       onclick={requestTodayEntry}
     >
       今日の支出を追加
@@ -274,9 +267,7 @@
               startDate={summary.startDate}
               endDate={summary.endDate}
               {today}
-              disabled={controller.summaryLoading ||
-                controller.periodInteractionDisabled ||
-                summary.periodId !== controller.selectedPeriodId}
+              disabled={dayEntryDisabled}
               disabledReason={controller.summaryLoading
                 ? "期間を読み込み中です"
                 : "期間の操作が完了するまで入力できません"}
@@ -413,7 +404,7 @@
           if (focusCreatedPeriodOnClose) {
             event.preventDefault();
             focusCreatedPeriodOnClose = false;
-            document.getElementById("selected-period-heading")?.focus();
+            focusSelectedPeriod();
           }
         }}
       >

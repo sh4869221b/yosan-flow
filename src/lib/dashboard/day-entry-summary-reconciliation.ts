@@ -38,12 +38,7 @@ export function createDayEntrySummaryReconciliation(
       const refreshMutationSequence =
         dependencies.getHistoryMutationSequence(periodId);
       const acceptSummary = dependencies.captureSummarySync(periodId);
-      const result = yield* fetchJsonEffect<PeriodSummary>(
-        periodSummaryUrl(periodId),
-        undefined,
-        "再取得に失敗しました。",
-      ).pipe(Effect.result);
-      const refreshIsCurrent =
+      const ownsRefresh = (): boolean =>
         latestRefreshSequences.get(periodId) === currentRefreshSequence &&
         !dependencies.submissionTracker.hasActive(periodId) &&
         !dependencies.summaryRevision.isMutationActive(periodId) &&
@@ -53,9 +48,14 @@ export function createDayEntrySummaryReconciliation(
           refreshSummaryMutation &&
         dependencies.summaryRevision.get(periodId) === refreshSummaryRevision &&
         dependencies.getSelectedPeriodId() === periodId;
+      const result = yield* fetchJsonEffect<PeriodSummary>(
+        periodSummaryUrl(periodId),
+        undefined,
+        "再取得に失敗しました。",
+      ).pipe(Effect.result);
       if (
+        ownsRefresh() &&
         result._tag === "Success" &&
-        refreshIsCurrent &&
         result.success.periodId === periodId
       ) {
         dependencies.summaryRevision.publish(

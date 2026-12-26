@@ -179,8 +179,14 @@ export function createHistoryMutationLifecycle(dependencies: Dependencies) {
               selectedDate,
               mutationSequence,
             );
-            if (result._tag === "Failure" && mutationOwnsCurrentDate) {
-              dependencies.setError(result.failure);
+            if (result._tag === "Failure") {
+              if (mutationOwnsCurrentDate)
+                dependencies.setError(result.failure);
+              return {
+                kind: "reconcile",
+                originatingError: result.failure,
+                mutationSequence,
+              } as const;
             }
             const context: MutationContext = {
               periodId: selectedPeriodId,
@@ -192,28 +198,22 @@ export function createHistoryMutationLifecycle(dependencies: Dependencies) {
               ownsDate: mutationOwnsCurrentDate,
               ownsSummary: mutationOwnsSummary,
             };
-            const responseWasPublished =
-              result._tag === "Success" &&
-              publishResponse(result.success, context, acceptSummary);
-            if (result._tag === "Success")
-              retainResponse(result.success, context, responseWasPublished);
-            return {
-              actionResult:
-                result._tag === "Success" &&
-                responseWasPublished &&
-                mutationOwnsCurrentDate
-                  ? ({ kind: "success" } as const)
-                  : result._tag === "Failure" && mutationOwnsCurrentDate
-                    ? ({
-                        kind: "failure",
-                        message: result.failure,
-                      } as const)
-                    : ({ kind: "ignored" } as const),
-              mutationError:
-                result._tag === "Failure" ? result.failure : undefined,
-              mutationSequence,
-              shouldReconcile: !responseWasPublished,
-            };
+            const responseWasPublished = publishResponse(
+              result.success,
+              context,
+              acceptSummary,
+            );
+            retainResponse(result.success, context, responseWasPublished);
+            if (!responseWasPublished) {
+              return {
+                kind: "reconcile",
+                originatingError: undefined,
+                mutationSequence,
+              } as const;
+            }
+            return mutationOwnsCurrentDate
+              ? ({ kind: "success" } as const)
+              : ({ kind: "ignored" } as const);
           }),
         )
         .pipe(
@@ -224,15 +224,15 @@ export function createHistoryMutationLifecycle(dependencies: Dependencies) {
             }),
           ),
         );
-      if (outcome?.shouldReconcile) {
+      if (outcome?.kind === "reconcile") {
         return yield* reconcileHistoryMutationEffect({
           date: selectedDate,
           mutationSequence: outcome.mutationSequence,
-          originatingError: outcome.mutationError,
+          originatingError: outcome.originatingError,
           periodId: selectedPeriodId,
         });
       }
-      return outcome?.actionResult ?? ({ kind: "ignored" } as const);
+      return outcome ?? ({ kind: "ignored" } as const);
     });
   }
 

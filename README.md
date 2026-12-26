@@ -162,7 +162,7 @@ pnpm test:e2e
 
 通常の開発中は `pnpm lint` / `pnpm check` を使用できます。CI と同じ警告ゼロの確認には `pnpm lint:ci` / `pnpm check:ci` を使ってください。採用ルールと例外の方針は [CONTRIBUTING.md](CONTRIBUTING.md#static-analysis-policy) を参照してください。
 
-コードベース全体の構造検査は `pnpm fallow`、CI と同じ新規 finding / 古い baseline の検証は `pnpm fallow:ci` で実行できます。Fallow 専用 job はレビュー済み baseline と比較し、dead code・重複・health の新規 finding を失敗扱いにします。固定 version、生成物・暗黙の entry、例外方針と失敗時の手順は [Fallow quality gate](tooling/fallow/README.md) を参照してください。生のレポートには既存 finding が残るため、終了コードだけで問題なしと判断しないでください。
+コードベース全体の構造検査は `pnpm fallow`、CI と同じ新規 finding / 古い baseline の検証は `pnpm fallow:ci` で実行できます。Fallow 専用 job はレビュー済み baseline と比較し、dead code・重複・health の新規 finding を失敗扱いにします。固定 version、生成物・暗黙の entry、例外方針と失敗時の手順は [Fallow quality gate](tooling/fallow/README.md) を参照してください。生のレポートには改善候補も表示されるため、終了コードと各検査の指摘件数を確認してください。
 
 CI gate policy:
 

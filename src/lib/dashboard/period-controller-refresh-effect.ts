@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { periodSummaryUrl, periodsUrl } from "#lib/dashboard/api-urls.ts";
 import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
 import { createPeriodResumeRefreshEffect } from "#lib/dashboard/period-resume-refresh-effect.ts";
@@ -29,6 +29,7 @@ type Dependencies = Pick<
 };
 export function createPeriodRefreshEffects(dependencies: Dependencies) {
   const { summaryRequests, summaryRevision, publishSummary } = dependencies;
+
   function refreshSummaryEffect(
     periodId: string,
     reportError: PeriodRefreshError = true,
@@ -62,23 +63,68 @@ export function createPeriodRefreshEffects(dependencies: Dependencies) {
         undefined,
         "再取得に失敗しました。",
       ).pipe(Effect.result);
-      if (summaryRequests.isFresh(request)) {
-        if (result._tag === "Failure") {
+      if (!summaryRequests.isFresh(request)) {
+        complete?.("dropped");
+        return;
+      }
+      Result.match(result, {
+        onFailure(error) {
           complete?.("failed");
-          if (typeof reportError === "function") reportError(result.failure);
-          else if (reportError) dependencies.setError(result.failure);
-        } else if (result.success.periodId === periodId) {
-          publishSummary(result.success, submission);
+          if (typeof reportError === "function") reportError(error);
+          else if (reportError) dependencies.setError(error);
+        },
+        onSuccess(summary) {
+          if (summary.periodId !== periodId) {
+            complete?.("dropped");
+            return;
+          }
+          publishSummary(summary, submission);
           acceptSummary?.();
           complete?.("accepted");
-        } else complete?.("dropped");
-      } else complete?.("dropped");
+        },
+      });
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           if (summaryRequests.owns(request)) dependencies.setLoading(false);
         }),
       ),
+    );
+  }
+
+  function refreshListedPeriodEffect(
+    periods: PeriodOption[],
+    preferredPeriodId: string | undefined,
+    reportSummaryError: PeriodRefreshError,
+    submission?: PeriodSettingsSubmission,
+    complete?: PeriodRefreshCompletion,
+  ): Effect.Effect<void | boolean, never> {
+    dependencies.setPeriods(periods);
+    if (periods.length === 0) {
+      complete?.("dropped");
+      dependencies.selectEmpty();
+      publishSummary(null);
+      return Effect.void;
+    }
+    const matched =
+      periods.find((period) => period.id === preferredPeriodId) ??
+      periods.find(
+        (period) => period.id === dependencies.getSelectedPeriodId(),
+      ) ??
+      periods[periods.length - 1];
+    if (
+      complete &&
+      (matched.id !== preferredPeriodId ||
+        dependencies.getSelectedPeriodId() !== preferredPeriodId)
+    ) {
+      complete("dropped");
+      return Effect.succeed(false);
+    }
+    return refreshSummaryEffect(
+      matched.id,
+      reportSummaryError,
+      submission,
+      complete,
     );
   }
 
@@ -110,30 +156,9 @@ export function createPeriodRefreshEffects(dependencies: Dependencies) {
         complete("dropped");
         return false;
       }
-      const periods = result.success.periods ?? [];
-      dependencies.setPeriods(periods);
-      if (periods.length === 0) {
-        complete?.("dropped");
-        dependencies.selectEmpty();
-        publishSummary(null);
-        return;
-      }
-      const matched =
-        periods.find((period) => period.id === preferredPeriodId) ??
-        periods.find(
-          (period) => period.id === dependencies.getSelectedPeriodId(),
-        ) ??
-        periods[periods.length - 1];
-      if (
-        complete &&
-        (matched.id !== preferredPeriodId ||
-          dependencies.getSelectedPeriodId() !== preferredPeriodId)
-      ) {
-        complete("dropped");
-        return false;
-      }
-      yield* refreshSummaryEffect(
-        matched.id,
+      return yield* refreshListedPeriodEffect(
+        result.success.periods ?? [],
+        preferredPeriodId,
         reportSummaryError,
         submission,
         complete,

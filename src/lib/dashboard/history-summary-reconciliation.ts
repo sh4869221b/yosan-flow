@@ -93,27 +93,25 @@ export function createHistorySummaryReconciliation(dependencies: Dependencies) {
         undefined,
         "再取得に失敗しました。",
       ).pipe(Effect.result);
+      if (result._tag === "Failure") {
+        return yield* recoverHistories(request, result.failure);
+      }
       const summaryReconciliationIsCurrent =
         dependencies.getSelectedPeriodId() === periodId &&
         dependencies.summaryRevision.getMutationSequence(periodId) ===
           reconciliationMutation &&
         dependencies.summaryRevision.get(periodId) === reconciliationRevision;
       const summaryWasApplied =
-        result._tag === "Success" &&
-        summaryReconciliationIsCurrent &&
-        result.success.periodId === periodId;
-      if (summaryWasApplied && result._tag === "Success") {
+        summaryReconciliationIsCurrent && result.success.periodId === periodId;
+      if (summaryWasApplied) {
         dependencies.applySummary(result.success);
         acceptSummary?.();
       }
-      const recoveryResult = yield* recoverHistories(
-        request,
-        result._tag === "Failure" ? result.failure : undefined,
-      );
-      if (recoveryResult.kind !== "success") return recoveryResult;
-      return summaryWasApplied
-        ? ({ kind: "success" } as const)
-        : ({ kind: "ignored" } as const);
+      const recoveryResult = yield* recoverHistories(request);
+      if (recoveryResult.kind === "success" && !summaryWasApplied) {
+        return { kind: "ignored" } as const;
+      }
+      return recoveryResult;
     });
   };
 }
