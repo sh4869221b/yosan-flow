@@ -5,7 +5,7 @@ import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
 import { createHistoryMutationTracker } from "#lib/dashboard/history-mutation-tracker.ts";
 import { createHistorySummaryReconciliation } from "#lib/dashboard/history-summary-reconciliation.ts";
 import type { PeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import { summaryConfigurationMatches } from "#lib/dashboard/summary-rows.ts";
+import { summaryConfigurationMatches } from "#lib/dashboard/summary-compatibility.ts";
 import type {
   HistoryActionResult,
   HistoryMutationResponse,

@@ -3,7 +3,7 @@ import type {
   HistoryItem,
   HistoryMutationResponse,
 } from "#lib/dashboard/types.ts";
-import { summaryConfigurationMatches } from "#lib/dashboard/summary-rows.ts";
+import { summaryConfigurationMatches } from "#lib/dashboard/summary-compatibility.ts";
 
 const MAX_RETAINED_HISTORY_ENTRIES = 32;
 

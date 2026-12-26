@@ -1,6 +1,6 @@
 import { Equal } from "effect";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
-import { mergeAddedSummary } from "#lib/dashboard/summary-rows.ts";
+import { mergeAddedSummary } from "#lib/dashboard/day-entry-summary-merge.ts";
 import type { PeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
 
 type SuccessfulSummaryCandidate = {

@@ -10,7 +10,7 @@ import {
 } from "#lib/dashboard/period-update-api.ts";
 import type { createPeriodSummaryRequestTracker } from "#lib/dashboard/period-summary-request-tracker.ts";
 import type { PeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import { summarySpendingMatches } from "#lib/dashboard/summary-rows.ts";
+import { summarySpendingMatches } from "#lib/dashboard/summary-compatibility.ts";
 import type { SavePeriodPayload } from "#lib/dashboard/types.ts";
 import type {
   PeriodSetting,

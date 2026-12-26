@@ -1,9 +1,12 @@
-import { and, desc, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { buildD1BudgetPeriodByIdQuery } from "#lib/server/db/budget-period-d1-query.ts";
 import { assertValidBudgetPeriodRow } from "#lib/server/db/budget-period-row-mapper.ts";
 import { createDrizzleD1Database } from "#lib/server/db/client.ts";
 import type { D1Database } from "#lib/server/db/d1-types.ts";
+import {
+  dailyHistoryNewestFirst,
+  dailyHistoryScope,
+} from "#lib/server/db/daily-history-query.ts";
 import { toDailyHistoryRecord } from "#lib/server/db/daily-history-mapper.ts";
 import type { D1DailyHistoryRepository } from "#lib/server/db/daily-history-types.ts";
 import { daily_operation_histories_v2 } from "#lib/server/db/schema.ts";
@@ -21,16 +24,8 @@ export function createD1DailyHistoryRepository(
     database
       .select()
       .from(daily_operation_histories_v2)
-      .where(
-        and(
-          eq(daily_operation_histories_v2.budget_period_id, budgetPeriodId),
-          eq(daily_operation_histories_v2.date, date),
-        ),
-      )
-      .orderBy(
-        desc(daily_operation_histories_v2.write_order),
-        desc(sql`rowid`),
-      );
+      .where(dailyHistoryScope(budgetPeriodId, date))
+      .orderBy(...dailyHistoryNewestFirst);
 
   return {
     listHistoriesByDate(date, budgetPeriodId) {

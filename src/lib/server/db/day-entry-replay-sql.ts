@@ -1,16 +1,10 @@
-import {
-  and,
-  desc,
-  eq,
-  exists,
-  ne,
-  notExists,
-  or,
-  isNull,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, ne, notExists, or, isNull, sql } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { createDrizzleD1Database } from "#lib/server/db/client.ts";
+import {
+  dailyHistoryNewestFirst,
+  dailyHistoryScope,
+} from "#lib/server/db/daily-history-query.ts";
 import { prepareDayEntryStatement } from "#lib/server/db/day-entry-write-sql.ts";
 import {
   invalidStoredHistoryYen,
@@ -142,23 +136,16 @@ export function buildHistoryReplayStatements(
   ];
 }
 
-function historyScope(command: D1DayEntryReplayCommand) {
-  return and(
-    eq(daily_operation_histories_v2.budget_period_id, command.budgetPeriodId),
-    eq(daily_operation_histories_v2.date, command.date),
-  );
-}
-
 function historyTarget(command: D1DayEntryReplayCommand) {
   return and(
-    historyScope(command),
+    dailyHistoryScope(command.budgetPeriodId, command.date),
     eq(daily_operation_histories_v2.id, command.historyId),
   );
 }
 
 function remainingHistories(command: D1DayEntryReplayCommand) {
   return and(
-    historyScope(command),
+    dailyHistoryScope(command.budgetPeriodId, command.date),
     command.kind === "delete"
       ? or(
           ne(daily_operation_histories_v2.id, command.historyId),
@@ -246,10 +233,7 @@ function buildReplayedDailyTotalUpsertStatement(
           .where(
             and(remainingHistories(command), targetExists(database, command)),
           )
-          .orderBy(
-            desc(daily_operation_histories_v2.write_order),
-            desc(sql`rowid`),
-          )
+          .orderBy(...dailyHistoryNewestFirst)
           .limit(1),
       )
       .onConflictDoUpdate({

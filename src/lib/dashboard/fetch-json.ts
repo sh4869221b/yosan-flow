@@ -1,24 +1,5 @@
-import { Effect, Predicate } from "effect";
-
-function getApiErrorMessage(body: unknown): string | null {
-  if (
-    !Predicate.isReadonlyObject(body) ||
-    !Predicate.isReadonlyObject(body.error)
-  )
-    return null;
-  const { message } = body.error;
-  return typeof message === "string" ? message : null;
-}
-
-function parseApiErrorEffect(
-  response: Response,
-  fallback: string,
-): Effect.Effect<string, never> {
-  return Effect.tryPromise(() => response.json()).pipe(
-    Effect.map((body) => getApiErrorMessage(body) ?? fallback),
-    Effect.orElseSucceed(() => fallback),
-  );
-}
+import { Effect } from "effect";
+import { parseApiError, readJsonEffect } from "#lib/dashboard/json-response.ts";
 
 function requestJsonEffect<T>(
   url: string,
@@ -31,16 +12,11 @@ function requestJsonEffect<T>(
       try: () => fetch(url, { ...init, cache: "no-store" }),
       catch: () => fallbackError,
     });
-    if (!response.ok) {
-      return yield* Effect.fail(
-        yield* parseApiErrorEffect(response, fallbackError),
-      );
-    }
     if (response.status === 204 && noContent) return noContent();
-    return yield* Effect.tryPromise<T, string>({
-      try: () => response.json(),
-      catch: () => fallbackError,
-    });
+    const body = yield* readJsonEffect<T>(response, fallbackError);
+    if (!response.ok)
+      return yield* Effect.fail(parseApiError(body, fallbackError).message);
+    return body;
   });
 }
 
