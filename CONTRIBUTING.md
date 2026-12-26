@@ -560,12 +560,8 @@ Project rules for `.svelte`, `.svelte.ts` and `.svelte.js` files:
   ordinary TypeScript files retain the core check.
 - `svelte/prefer-svelte-reactivity: error`: use reactive built-ins for mutable UI
   state. Immutable lookup collections and a Map rebuilt by `$derived` remain
-  valid. The history controller's `mutationSequences` Map is an explicitly
-  documented, single-declaration exception: it tracks imperative request ordering,
-  not rendered state. Making those race guards reactive is unnecessary.
+  valid. The history controller reads request ordering from the mutation tracker.
 
-Candidate-rule analysis required no runtime or component API changes. The only
-reactivity finding was that request-order Map (reported twice by the plugin).
 The TypeScript unused-variable rule replaces the core rule. Keep
 `no-explicit-any` enabled in repositories and tests. Use `callRoute` or
 `createRouteEvent` from `tests/integration/api/route-event-fixture.ts` to pass
@@ -605,7 +601,7 @@ Both CI and the manual E2E workflow run shards `1/2` and `2/2` on independent ho
 
 - **Job** is the completed E2E job's `completed_at - started_at`, excluding queue time and the dependent summary job. It includes the measurement upload.
 - **E2E step** is the `E2E tests on Ubuntu` step interval. Every other completed step has its own interval; their sum need not equal job wall-clock.
-- **Startup** is build start to Playwright's HTTP-ready observation. It includes build, any remaining parallel browser-install wait, D1 migrations, server startup, HTTP detection and the handoff to global setup. CI records **E2E application build** separately; the local build path leaves that optional metric unavailable.
+- **Startup** is build start to Playwright's HTTP-ready observation. It includes build, D1 migrations, server startup, HTTP detection and the handoff to global setup. CI records **E2E application build** separately. The local build path leaves that optional metric unavailable.
 - **Playwright** is the JSON report's `stats.duration`. **Attempts** sums every individual test/project entry's attempt durations, including retries. The top five rank those individual entries by their summed durations.
 - Counts use final report outcomes: expected, unexpected/failed, flaky and skipped. A test that passes after a failed attempt is flaky, not an additional failed test.
 
@@ -730,10 +726,8 @@ Renovate is configured by `renovate.json`.
 - The Dependency Dashboard Issue is enabled for visibility and manual approval.
 - npm package updates wait until the released version is at least 3 days old before Renovate creates an update branch or PR. `pnpm-workspace.yaml` also enforces the same 3-day minimum release age for direct and transitive dependencies during install.
 - A Renovate-only formatting workflow runs `pnpm install --frozen-lockfile` and `pnpm format` on Renovate PR branches, then commits formatter changes back to the PR branch when dependency updates change formatter output.
-- Stable patch/minor updates use immediate PR creation, so CI runs on the pull request instead of a temporary Renovate branch.
-- Major updates and current `0.x` dependencies require Dependency Dashboard approval before Renovate creates the branch or PR.
-- Core dependencies still require Dependency Dashboard approval for major updates, but their patch/minor updates create PRs automatically after the 3-day release age gate.
-- Core dependencies are framework/runtime/deployment/database/UI and quality-gate dependencies that can change app behavior, build output, Cloudflare deployment, DB access, or the main dashboard component surface.
+- Renovate opens PRs automatically for stable patch updates and all minor updates, including `0.x` minors. PR CI validates each update.
+- Major updates and all other updates to current `0.x` dependencies require Dependency Dashboard approval before Renovate creates a branch or PR.
 
 Run E2E locally when a change affects browser workflows:
 

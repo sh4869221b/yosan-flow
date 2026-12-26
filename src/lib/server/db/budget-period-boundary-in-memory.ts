@@ -1,5 +1,8 @@
 import type { Effect } from "effect";
-import { clonePeriod } from "#lib/server/db/budget-period-row-mapper.ts";
+import {
+  budgetPeriodRecordsMatch,
+  clonePeriod,
+} from "#lib/server/db/budget-period-row-mapper.ts";
 import {
   LinkedPeriodBoundaryConflictError,
   type BudgetPeriodRecord,
@@ -31,22 +34,6 @@ type GateResult = {
   readonly successor: BudgetPeriodRecord;
 };
 
-function recordsMatch(
-  current: BudgetPeriodRecord | undefined,
-  snapshot: Readonly<BudgetPeriodRecord>,
-): boolean {
-  return (
-    current?.id === snapshot.id &&
-    current.startDate === snapshot.startDate &&
-    current.endDate === snapshot.endDate &&
-    current.budgetYen === snapshot.budgetYen &&
-    current.status === snapshot.status &&
-    current.predecessorPeriodId === snapshot.predecessorPeriodId &&
-    current.createdAt === snapshot.createdAt &&
-    current.updatedAt === snapshot.updatedAt
-  );
-}
-
 function isValidNextDate(endDate: string, startDate: string): boolean {
   try {
     return getNextPeriodStartDate(endDate) === startDate;
@@ -68,13 +55,15 @@ function overlaps(
 }
 
 function hasOutsideDate(
-  dates: readonly string[] | undefined,
-  proposed: LinkedPeriodBoundaryUpdateCommand["target"]["after"],
+  entries: LinkedBoundaryOwnedEntryDates,
+  { before, after }: LinkedPeriodBoundaryUpdateCommand["target"],
 ): boolean {
-  return (
-    dates?.some(
-      (date) => date < proposed.startDate || date > proposed.endDate,
-    ) ?? false
+  return [entries.totalDates, entries.historyDates].some(
+    (dates) =>
+      Object.hasOwn(dates, before.id) &&
+      dates[before.id].some(
+        (date) => date < after.startDate || date > after.endDate,
+      ),
   );
 }
 
@@ -100,24 +89,6 @@ export function evaluateLinkedPeriodBoundaryGate(input: GateInput): GateResult {
       (overlaps(period, command.target.after) ||
         overlaps(period, command.successor.after)),
   );
-  const targetEntriesOutside =
-    hasOutsideDate(
-      entries.totalDates[command.target.before.id],
-      command.target.after,
-    ) ||
-    hasOutsideDate(
-      entries.historyDates[command.target.before.id],
-      command.target.after,
-    );
-  const successorEntriesOutside =
-    hasOutsideDate(
-      entries.totalDates[command.successor.before.id],
-      command.successor.after,
-    ) ||
-    hasOutsideDate(
-      entries.historyDates[command.successor.before.id],
-      command.successor.after,
-    );
   const predecessorMatches = targetPredecessorId
     ? Boolean(
         targetPredecessor &&
@@ -129,8 +100,8 @@ export function evaluateLinkedPeriodBoundaryGate(input: GateInput): GateResult {
     : true;
 
   if (
-    !recordsMatch(currentTarget, command.target.before) ||
-    !recordsMatch(currentSuccessor, command.successor.before) ||
+    !budgetPeriodRecordsMatch(currentTarget, command.target.before) ||
+    !budgetPeriodRecordsMatch(currentSuccessor, command.successor.before) ||
     linkedSuccessors.length !== 1 ||
     linkedSuccessors[0]?.id !== command.successor.before.id ||
     !isValidNextDate(
@@ -150,8 +121,8 @@ export function evaluateLinkedPeriodBoundaryGate(input: GateInput): GateResult {
         !isValidNextDate(command.successor.after.endDate, period.startDate),
     ) ||
     thirdOverlap ||
-    targetEntriesOutside ||
-    successorEntriesOutside
+    hasOutsideDate(entries, command.target) ||
+    hasOutsideDate(entries, command.successor)
   ) {
     throw new LinkedPeriodBoundaryConflictError();
   }

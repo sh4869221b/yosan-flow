@@ -58,16 +58,13 @@ export function persistEntryEffect(
         catch: toEffectError,
       });
 
-      const dailyTotal = yield* input.dailyTotalRepository.upsertDailyTotal(
-        tx,
-        {
-          date: input.prepared.command.date,
-          yearMonth: input.prepared.command.date.slice(0, 7),
-          budgetPeriodId: input.prepared.period.id,
-          totalUsedYen: afterTotalYen,
-          nowIso: input.prepared.nowIso,
-        },
-      );
+      const dailyTotal = yield* input.dailyTotalRepository.setDailyTotal(tx, {
+        date: input.prepared.command.date,
+        yearMonth: input.prepared.command.date.slice(0, 7),
+        budgetPeriodId: input.prepared.period.id,
+        totalUsedYen: afterTotalYen,
+        nowIso: input.prepared.nowIso,
+      });
       const history = yield* input.dailyHistoryRepository.insertHistory(tx, {
         id: input.createHistoryId(),
         date: input.prepared.command.date,

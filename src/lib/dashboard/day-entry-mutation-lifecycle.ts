@@ -28,7 +28,7 @@ type Dependencies = {
   readonly getSelectedPeriodId: () => string | null;
   readonly getSummary: () => PeriodSummary | null;
   readonly loadHistoryEffect: (_date: string) => Effect.Effect<void, never>;
-  readonly markPending: (_periodId: string, _date: string) => void;
+  readonly markPending: (_periodId: string) => void;
   readonly publishSaveSuccess: (_success: DaySaveSuccess) => void;
   readonly setError: (_error: string | null) => void;
   readonly setSaving: (_saving: boolean) => void;
@@ -108,8 +108,6 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
             const mutationSequence =
               dependencies.getHistoryMutationSequence(selectedPeriodId);
             const summarySequence = submissionTracker.start(selectedPeriodId);
-            let remainingSubmissions = 0;
-            let submissionFinished = false;
             const acceptSummary =
               dependencies.captureSummarySync(selectedPeriodId);
             const result = yield* fetchJsonEffect<PeriodSummary | null>(
@@ -131,23 +129,21 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
               Effect.result,
               Effect.onInterrupt(() =>
                 Effect.sync(() => {
-                  if (!submissionFinished) {
-                    remainingSubmissions = submissionTracker.finish(
+                  if (
+                    submissionTracker.finish(
                       selectedPeriodId,
                       summarySequence,
-                    );
-                    if (remainingSubmissions === 0) {
-                      submissionTracker.clearBest(selectedPeriodId);
-                    }
+                    ) === 0
+                  ) {
+                    submissionTracker.clearBest(selectedPeriodId);
                   }
                 }),
               ),
             );
-            remainingSubmissions = submissionTracker.finish(
+            const remainingSubmissions = submissionTracker.finish(
               selectedPeriodId,
               summarySequence,
             );
-            submissionFinished = true;
             if (result._tag === "Failure") {
               if (submittedGeneration === modalGeneration) {
                 dependencies.setError(result.failure);
@@ -155,7 +151,7 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
             } else {
               onAccepted();
               if (result.success === null) {
-                dependencies.markPending(selectedPeriodId, submittedDate);
+                dependencies.markPending(selectedPeriodId);
               } else {
                 submissionTracker.accept(
                   selectedPeriodId,
@@ -211,9 +207,9 @@ export function createDayEntryMutationLifecycle(dependencies: Dependencies) {
         );
       if (
         outcome.remainingSubmissions === 0 &&
-        submissionTracker.shouldReconcile(selectedPeriodId)
+        !dependencies.summaryRevision.isMutationActive(selectedPeriodId)
       ) {
-        yield* reconcileSummaryEffect(selectedPeriodId, submittedDate);
+        yield* reconcileSummaryEffect(selectedPeriodId);
       }
       if (
         outcome.shouldRefreshHistory &&

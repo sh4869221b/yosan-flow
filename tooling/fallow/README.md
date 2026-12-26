@@ -17,7 +17,7 @@ Renovate can update the exact npm dependency.
 pnpm install --frozen-lockfile
 pnpm fallow                       # human combined report; exits 1 with retained findings
 pnpm fallow:dead-code             # currently no findings
-pnpm fallow:dupes                 # currently exits 0: findings, no percentage gate
+pnpm fallow:dupes                 # currently no clone groups
 pnpm fallow:health                # currently exits 1: existing findings
 pnpm fallow:ci                    # CI gate: zero new findings; every baseline entry matched
 ```
@@ -645,6 +645,13 @@ cleared, one critical post-tick callback in each form and the two submit handler
 6 critical, 15 high and 25 moderate. Only the resolved clone and these four
 counts were removed. Focus recovery is covered by unit tests and Playwright,
 including navigation to another period during a pending save.
+
+The subsequent cleanup removed all three test clone groups. The browser tests
+pass the expected successor budget to the shared check. The API tests keep
+distinct invalidating inputs and share the conflict and unchanged-period
+assertions. The period update fallback and the fake's old history insert no
+longer exceed the health threshold. The create panel's submit handler dropped
+from high to moderate, leaving 44 estimated health findings.
 
 ## Native baseline files and review workflow
 

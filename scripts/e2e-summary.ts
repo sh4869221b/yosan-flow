@@ -163,7 +163,7 @@ export function renderSummary(input: {
     `| Playwright run (stats.duration) | ${seconds(report?.duration)} |`,
     `| Test attempts total (including retries) | ${seconds(report?.attemptDuration)} |`,
     "",
-    "Job wall-clock excludes queue time and this summary job. Step intervals do not necessarily sum to job wall-clock. Startup includes build, any remaining parallel browser-install wait, migrations, server startup, HTTP detection and hook handoff.",
+    "Job wall-clock excludes queue time and this summary job. Step intervals do not necessarily sum to job wall-clock. Startup includes build, migrations, server startup, HTTP detection and hook handoff.",
     "",
     "### E2E job steps",
     "",

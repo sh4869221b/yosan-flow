@@ -10,4 +10,4 @@
 
 - Create a fresh `helpers/period-d1-fake.ts` per test. Its dispatcher in `helpers/period-d1-fake-modules/` depends on SQL shape, bind positions and column order. Update affected branches and tests together. Reject unknown statements explicitly.
 - Preserve period/date isolation, `write_order` with `rowid` tie-breaking and batch rollback on failure. Deleting the last history row must remove that day's total.
-- Check actual SQL with `day-entry-write-sqlite.test.ts` or `api/period-boundary-generated-sql.test.ts` (requires `sqlite3` on PATH). Use `api/period-boundary-workerd.test.ts` for D1 runtime limits. Keep remote bindings and persistence disabled.
+- Check actual SQL with `day-entry-drizzle-batch.test.ts` or `api/period-boundary-generated-sql.test.ts` (requires `sqlite3` on PATH). Use `api/period-boundary-workerd.test.ts` for D1 runtime limits. Keep remote bindings and persistence disabled.

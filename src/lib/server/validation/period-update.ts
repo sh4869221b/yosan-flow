@@ -33,9 +33,8 @@ function parseRequiredString(value: unknown): string {
 }
 
 function parseProposalDate(value: unknown): string {
-  const date = parseRequiredString(value);
   try {
-    return parseDate(date);
+    return parseDate(value);
   } catch (error) {
     if (error instanceof Error) {
       throw invalidBody();
@@ -147,12 +146,8 @@ export function parsePeriodUpdateRequest(
       budgetYen: parseNonNegativeIntegerYen(body.budgetYen, "budgetYen"),
     };
   }
-  const startDate = parseDate(
-    typeof body.startDate === "string" ? body.startDate : undefined,
-  );
-  const endDate = parseDate(
-    typeof body.endDate === "string" ? body.endDate : undefined,
-  );
+  const startDate = parseDate(body.startDate);
+  const endDate = parseDate(body.endDate);
   const budgetYen =
     "budgetYen" in body
       ? parseNonNegativeIntegerYen(body.budgetYen, "budgetYen")

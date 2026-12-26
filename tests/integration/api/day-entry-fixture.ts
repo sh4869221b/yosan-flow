@@ -122,14 +122,3 @@ export async function getHistories(
     ),
   );
 }
-
-export function oldestFirst(
-  histories: readonly DailyHistoryRecord[],
-): DailyHistoryRecord[] {
-  return [...histories].sort((left, right) => {
-    if (left.createdAt === right.createdAt) {
-      return left.id.localeCompare(right.id);
-    }
-    return left.createdAt.localeCompare(right.createdAt);
-  });
-}

@@ -18,6 +18,18 @@ export const UPDATE_REQUEST = {
   budgetYen: 110_000,
 } as const;
 
+export const UNCHANGED_PERIODS = [
+  { id: TARGET_ID, endDate: "2026-07-20", budgetYen: 100_000 },
+  { id: SUCCESSOR_ID, startDate: "2026-07-21", budgetYen: 80_000 },
+] as const;
+
+export const UPDATE_CONFLICT = {
+  error: {
+    code: "PERIOD_UPDATE_CONFLICT",
+    message: "確認後に予算期間が変更されたため、もう一度操作してください。",
+  },
+} as const;
+
 type JsonObject = Readonly<Record<string, unknown>>;
 export type PreviewBody = {
   readonly error: JsonObject;
@@ -48,10 +60,11 @@ const successorRow: BudgetPeriodRow = {
 
 export async function seedLinkedPeriods(
   fixture: ReturnType<typeof createFixture>,
+  targetId = TARGET_ID,
 ): Promise<void> {
   await runApiEffect(
     fixture.services.createPeriod({
-      id: TARGET_ID,
+      id: targetId,
       startDate: targetRow.start_date,
       endDate: targetRow.end_date,
       budgetYen: targetRow.budget_yen,
@@ -63,7 +76,7 @@ export async function seedLinkedPeriods(
       startDate: successorRow.start_date,
       endDate: successorRow.end_date,
       budgetYen: successorRow.budget_yen,
-      predecessorPeriodId: TARGET_ID,
+      predecessorPeriodId: targetId,
     }),
   );
 }

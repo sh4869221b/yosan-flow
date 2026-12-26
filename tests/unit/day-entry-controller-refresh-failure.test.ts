@@ -2,60 +2,20 @@ import { Deferred, Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
-import { createSummary as createTwoDaySummary } from "./day-entry-controller-test-fixtures";
+import {
+  createSummary as createTwoDaySummary,
+  createSingleDaySummary,
+  jsonResponse,
+  createHistoryStub,
+} from "./day-entry-controller-test-fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createSummary(): PeriodSummary {
-  return {
-    periodId: "period-1",
-    startDate: "2026-07-12",
-    endDate: "2026-07-12",
-    budgetYen: 10_000,
-    status: "active",
-    periodLengthDays: 1,
-    spentToDateYen: 2_000,
-    plannedTotalYen: 2_000,
-    remainingYen: 8_000,
-    overspentYen: 0,
-    todayRecommendedYen: 10_000,
-    varianceFromRecommendationYen: 0,
-    remainingAfterDayYenPreview: 8_000,
-    daysRemaining: 1,
-    foodPace: {
-      status: "on_track",
-      baseDailyYen: 10_000,
-      todayBonusYen: 0,
-      adjustmentYen: 0,
-      totalAdjustmentYen: 0,
-      todayAllowanceYen: 10_000,
-      usedTodayYen: 2_000,
-      todayRemainingYen: 8_000,
-    },
-    dailyRows: [
-      {
-        date: "2026-07-12",
-        label: "today",
-        usedYen: 2_000,
-        isRecorded: 2_000 > 0,
-        recommendedYen: 10_000,
-      },
-    ],
-  };
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json" },
-    status,
-  });
-}
-
 describe("day-entry controller refresh failure", () => {
   it("finishes a successful save before reconciliation completes", async () => {
-    const summary = createSummary();
+    const summary = createSingleDaySummary("period-1", "2026-07-12", 2_000);
     const refreshResponse = Promise.withResolvers<Response>();
     const fetchMock = vi
       .fn()
@@ -66,12 +26,7 @@ describe("day-entry controller refresh failure", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: vi.fn(),
     });
     controller.openDayEntry({ date: "2026-07-12" });
@@ -89,8 +44,11 @@ describe("day-entry controller refresh failure", () => {
   });
 
   it("reconciles the summary while history remains pending", async () => {
-    // Given
-    const submittedSummary = createSummary();
+    const submittedSummary = createSingleDaySummary(
+      "period-1",
+      "2026-07-12",
+      2_000,
+    );
     const authoritativeSummary: PeriodSummary = {
       ...submittedSummary,
       plannedTotalYen: 5_000,
@@ -119,14 +77,12 @@ describe("day-entry controller refresh failure", () => {
     });
     controller.openDayEntry({ date: "2026-07-12" });
 
-    // When
     controller.submitDayEntry({
       date: "2026-07-12",
       inputYen: 2_000,
       memo: "reconcile without history",
     });
 
-    // Then
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(loadHistoryEffect).toHaveBeenCalledOnce());
     expect(controller.modalOpen).toBe(false);
@@ -136,7 +92,7 @@ describe("day-entry controller refresh failure", () => {
   });
 
   it("closes the modal after a successful save when summary refresh fails", async () => {
-    const summary = createSummary();
+    const summary = createSingleDaySummary("period-1", "2026-07-12", 2_000);
     vi.stubGlobal(
       "fetch",
       vi
@@ -148,12 +104,7 @@ describe("day-entry controller refresh failure", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: vi.fn(),
     });
     controller.openDayEntry({ date: "2026-07-12" });
@@ -187,12 +138,7 @@ it("publishes a zero-yen recording even when the follow-up refresh fails", async
     getDayEntryEpoch: () => "d".repeat(32),
     getSelectedPeriodId: () => "period-1",
     getSummary: () => current,
-    historyController: {
-      getMutationSequence: () => 0,
-      loadHistory: vi.fn(),
-      loadHistoryEffect: () => Effect.void,
-      resetHistories: vi.fn(),
-    },
+    historyController: createHistoryStub(),
     setSummary: (summary) => {
       current = summary;
     },

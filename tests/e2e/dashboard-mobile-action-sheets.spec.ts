@@ -1,3 +1,4 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import { openCreateAdvancedSettings } from "./create-advanced-helpers";
 import {
   expect,
@@ -10,6 +11,7 @@ import {
   getBaseUrl,
   resetTestData,
   waitForDashboardReady,
+  expectNoHorizontalOverflow,
 } from "./dashboard-shared";
 import { seedPeriod } from "./helpers/db";
 import {
@@ -92,11 +94,7 @@ for (const width of [320, 375]) {
       await expect(page.getByLabel(action.inputLabel)).toHaveCount(1);
       await expect(page.getByTestId(action.rangeTestId)).toHaveCount(1);
       await expect.poll(() => dashboardLayout(page)).toEqual(layout);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      ).toBe(true);
+      await expectNoHorizontalOverflow(page);
       if (width === 375) {
         await page.screenshot({
           path: testInfo.outputPath(`${action.sheetTestId}.png`),
@@ -197,11 +195,7 @@ test("successful mobile additional-create closes the sheet and focuses the selec
   await sheet.getByTestId("create-period-range-end").fill(addDays(endDate, 30));
   await openCreateAdvancedSettings(page);
   await sheet.getByLabel("期間ID", { exact: true }).fill(createdPeriodId);
-  const created = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      response.url() === `${getBaseUrl()}/api/periods`,
-  );
+  const created = waitForResponse(page, `${getBaseUrl()}/api/periods`, "POST");
   await sheet.getByRole("button", { name: "期間を作成", exact: true }).click();
   expect((await created).status()).toBe(201);
   await expect(sheet).toBeHidden();

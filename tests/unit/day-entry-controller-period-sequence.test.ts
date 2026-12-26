@@ -1,68 +1,30 @@
-import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
-import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
+import {
+  createSingleDaySummary,
+  jsonResponse,
+  createHistoryStub,
+} from "./day-entry-controller-test-fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createSummary(
-  periodId: string,
-  date: string,
-  usedYen: number,
-): PeriodSummary {
-  return {
-    periodId,
-    startDate: date,
-    endDate: date,
-    budgetYen: 10_000,
-    status: "active",
-    periodLengthDays: 1,
-    spentToDateYen: usedYen,
-    plannedTotalYen: usedYen,
-    remainingYen: 10_000 - usedYen,
-    overspentYen: 0,
-    todayRecommendedYen: 10_000,
-    varianceFromRecommendationYen: 0,
-    remainingAfterDayYenPreview: 10_000 - usedYen,
-    daysRemaining: 1,
-    foodPace: {
-      status: "on_track",
-      baseDailyYen: 10_000,
-      todayBonusYen: 0,
-      adjustmentYen: 0,
-      totalAdjustmentYen: 0,
-      todayAllowanceYen: 10_000,
-      usedTodayYen: usedYen,
-      todayRemainingYen: 10_000 - usedYen,
-    },
-    dailyRows: [
-      {
-        date,
-        label: "today",
-        usedYen,
-        isRecorded: usedYen > 0,
-        recommendedYen: 10_000,
-      },
-    ],
-  };
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json" },
-    status,
-  });
-}
-
 describe("day-entry controller period submission sequence", () => {
   it("applies a successful save after a later save in another period", async () => {
     const periodAResponse = Promise.withResolvers<Response>();
-    const periodAInitial = createSummary("period-a", "2026-07-12", 0);
-    const periodACommitted = createSummary("period-a", "2026-07-12", 2_000);
-    const periodBInitial = createSummary("period-b", "2026-07-13", 0);
-    const periodBCommitted = createSummary("period-b", "2026-07-13", 3_000);
+    const periodAInitial = createSingleDaySummary("period-a", "2026-07-12", 0);
+    const periodACommitted = createSingleDaySummary(
+      "period-a",
+      "2026-07-12",
+      2_000,
+    );
+    const periodBInitial = createSingleDaySummary("period-b", "2026-07-13", 0);
+    const periodBCommitted = createSingleDaySummary(
+      "period-b",
+      "2026-07-13",
+      3_000,
+    );
     const fetchMock = vi
       .fn()
       .mockImplementationOnce(() => periodAResponse.promise)
@@ -76,12 +38,7 @@ describe("day-entry controller period submission sequence", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => selectedPeriodId,
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },

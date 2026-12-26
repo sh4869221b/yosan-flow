@@ -22,7 +22,6 @@ async function fixture() {
 }
 afterEach(async () => {
   vi.unstubAllGlobals();
-  vi.useRealTimers();
   await Promise.all(
     directories.splice(0).map((dir) => rm(dir, { recursive: true })),
   );

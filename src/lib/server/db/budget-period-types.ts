@@ -94,7 +94,7 @@ export class PeriodNotFoundError extends Error {
   readonly code = "PERIOD_NOT_FOUND";
 
   constructor(periodId: string) {
-    super(`period not found: ${periodId}`);
+    super(`Period not found: ${periodId}`);
     this.name = "PeriodNotFoundError";
   }
 }

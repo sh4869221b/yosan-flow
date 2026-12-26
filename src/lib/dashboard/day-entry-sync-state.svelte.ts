@@ -5,24 +5,18 @@ import { runClientEffect } from "#lib/dashboard/client-effect.ts";
 export function createDayEntrySyncState(
   getSelectedPeriodId: () => string | null,
 ) {
-  const pending = new SvelteMap<
-    string,
-    { readonly date: string; readonly acceptSummary: () => void }
-  >();
+  const pending = new SvelteMap<string, () => void>();
   const refreshing = new SvelteMap<string, true>();
 
   return {
-    markPending(periodId: string, date: string): void {
-      const saved = {
-        date,
-        acceptSummary: () => {
-          if (pending.get(periodId) === saved) pending.delete(periodId);
-        },
+    markPending(periodId: string): void {
+      const acceptSummary = () => {
+        if (pending.get(periodId) === acceptSummary) pending.delete(periodId);
       };
-      pending.set(periodId, saved);
+      pending.set(periodId, acceptSummary);
     },
     captureSummarySync(periodId: string): (() => void) | undefined {
-      return pending.get(periodId)?.acceptSummary;
+      return pending.get(periodId);
     },
     get pending() {
       const periodId = getSelectedPeriodId();
@@ -32,16 +26,13 @@ export function createDayEntrySyncState(
       const periodId = getSelectedPeriodId();
       return periodId !== null && refreshing.has(periodId);
     },
-    retry(
-      refresh: (_periodId: string, _date: string) => Effect.Effect<void, never>,
-    ): void {
+    retry(refresh: (_periodId: string) => Effect.Effect<void, never>): void {
       const periodId = getSelectedPeriodId();
       if (periodId === null || refreshing.has(periodId)) return;
-      const saved = pending.get(periodId);
-      if (saved === undefined) return;
+      if (!pending.has(periodId)) return;
       refreshing.set(periodId, true);
       runClientEffect(
-        refresh(periodId, saved.date).pipe(
+        refresh(periodId).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               refreshing.delete(periodId);

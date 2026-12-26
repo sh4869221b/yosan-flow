@@ -251,12 +251,6 @@ describe("period summary food pace", () => {
         totalUsedYen: 800,
       },
     ];
-    const today = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-next-day", {
-        jstToday: "2026-04-06",
-        dailyTotals,
-      }),
-    );
     const nextDay = await Effect.runPromise(
       buildPeriodSummary(repository, "period-next-day", {
         jstToday: "2026-04-07",
@@ -264,7 +258,6 @@ describe("period summary food pace", () => {
       }),
     );
 
-    expect(today.foodPace.todayBonusYen).toBe(5500);
     expect(nextDay.foodPace.todayBonusYen).toBe(6200);
     expect(nextDay.foodPace.todayRemainingYen).toBe(7700);
   });

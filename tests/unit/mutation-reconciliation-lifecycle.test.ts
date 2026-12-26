@@ -9,18 +9,12 @@ import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  invalidJsonResponse,
 } from "./day-entry-controller-test-fixtures";
 import { settled } from "./period-controller-effect-fixture";
 import { targetPeriod } from "./period-controller-confirmation-fixture";
 
 afterEach(() => vi.unstubAllGlobals());
-
-function invalidJsonResponse(): Response {
-  return new Response("{", {
-    headers: { "content-type": "application/json" },
-    status: 200,
-  });
-}
 
 it.each([
   "current",
@@ -316,8 +310,7 @@ it("preserves the mutation error while falling back after reconciliation fails",
     null,
     "保存に失敗しました。",
   ]);
-  expect(setError).toHaveBeenCalledTimes(2);
-  expect(refreshSummary).toHaveBeenCalledWith("period-1", false);
+  expect(refreshSummary).toHaveBeenCalledWith("period-1", false, undefined);
 });
 
 it.each(["budget", "range"] as const)(

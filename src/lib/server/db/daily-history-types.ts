@@ -15,18 +15,6 @@ export type DailyHistoryRecord = {
   createdAt: string;
 };
 
-export type InsertDailyHistoryInput = {
-  id: string;
-  date: string;
-  budgetPeriodId: string;
-  operationType: DailyOperationType;
-  inputYen: number;
-  beforeTotalYen: number;
-  afterTotalYen: number;
-  memo: string | null;
-  createdAt: string;
-};
-
 export type DailyHistoryTransaction = {
   state: Pick<
     DatabaseTransaction<unknown, unknown, DailyHistoryRecord>["state"],
@@ -51,7 +39,7 @@ export interface DailyHistoryRepository {
   ): Effect.Effect<DailyHistoryRecord[], Error>;
   insertHistory(
     tx: DailyHistoryTransaction,
-    input: InsertDailyHistoryInput,
+    input: DailyHistoryRecord,
   ): Effect.Effect<DailyHistoryRecord, Error>;
   replaceHistoriesForDate(
     tx: DailyHistoryTransaction,

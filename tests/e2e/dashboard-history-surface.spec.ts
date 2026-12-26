@@ -221,12 +221,7 @@ test("loads a readable history row with wrapping memo", async ({
   const { periodId, todayDate } = await seedCurrentPeriod(request);
   const memo =
     "週末用のまとめ買いとして野菜、肉、魚、調味料、冷凍食品、飲み物を記録した長いメモです。";
-  const response = await postDayAdd(
-    request,
-    `${getBaseUrl()}/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(todayDate)}/add`,
-    { data: { inputYen: 1_200, memo } },
-  );
-  expect(response.ok()).toBe(true);
+  await seedHistory(request, periodId, todayDate, memo);
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
   await waitForDashboardReady(page);
   await page.getByTestId(`calendar-day-${todayDate}`).click();
@@ -257,12 +252,13 @@ test("loads a readable history row with wrapping memo", async ({
       row.evaluate((element) => element.scrollWidth <= element.clientWidth),
     )
     .toBe(true);
-  const actionHeights = await row
-    .getByRole("button")
-    .evaluateAll((buttons) =>
-      buttons.map((button) => button.getBoundingClientRect().height),
-    );
-  expect(actionHeights.every((height) => height >= 44)).toBe(true);
+  for (const name of ["編集", "削除"]) {
+    const action = row.getByRole("button", { name, exact: true });
+    await expect(action).toBeVisible();
+    expect(
+      await action.evaluate((button) => button.getBoundingClientRect().height),
+    ).toBeGreaterThanOrEqual(44);
+  }
   await row.screenshot({
     path: "test-results/issue-351/task1-readable-row-mobile.png",
   });
@@ -557,6 +553,22 @@ test("retries a failed confirmed deletion once and restores deletion focus", asy
   expect(deleteCount).toBe(2);
 });
 
+async function holdHistoryDelete(page: Page, periodId: string, date: string) {
+  const historyUrl = `${getBaseUrl()}/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(date)}/history/`;
+  const requested = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  await page.route(`${historyUrl}*`, async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.continue();
+      return;
+    }
+    requested.resolve();
+    await released.promise;
+    await route.continue();
+  });
+  return { requested: requested.promise, release: released.resolve };
+}
+
 test("restores history delete focus in visible order and ignores a closed session", async ({
   page,
   request,
@@ -581,29 +593,21 @@ test("restores history delete focus in visible order and ignores a closed sessio
   await expect(firstRow).toHaveCount(0);
   await expect(lastRow.getByRole("button", { name: "編集" })).toBeFocused();
 
-  const historyPath = `/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(todayDate)}/history/`;
-  const deleteRequested = Promise.withResolvers<void>();
-  const releaseDelete = Promise.withResolvers<void>();
-  await page.route(`**${historyPath}*`, async (route) => {
-    if (route.request().method() !== "DELETE") {
-      await route.continue();
-      return;
-    }
-    deleteRequested.resolve();
-    await releaseDelete.promise;
-    await route.continue();
-  });
+  const deletion = await holdHistoryDelete(page, periodId, todayDate);
   await lastRow.getByRole("button", { name: "削除" }).click();
   await lastRow.getByRole("button", { name: "削除を確定" }).click();
-  await deleteRequested.promise;
+  await deletion.requested;
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
 
   await page.getByTestId(`calendar-day-${todayDate}`).click();
   await expect(modal).toBeVisible();
+  await expect(lastRow).toBeVisible();
   const dayEntryAmount = modal.locator("#day-entry-amount");
   await dayEntryAmount.focus();
-  releaseDelete.resolve();
+  deletion.release();
+  await expect(lastRow).toHaveCount(0);
+  await expect(modal.getByText("履歴はまだありません。")).toBeVisible();
   await expect(dayEntryAmount).toBeFocused();
   await expect(modal.getByText("履歴を削除しました。")).toHaveCount(0);
 });
@@ -615,18 +619,7 @@ test("keeps a newer history draft focused after a delayed deletion resolves", as
   const { periodId, todayDate } = await seedCurrentPeriod(request);
   await seedHistory(request, periodId, todayDate, "delayed deletion");
   await seedHistory(request, periodId, todayDate, "newer draft");
-  const historyPath = `/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(todayDate)}/history/`;
-  const deleteRequested = Promise.withResolvers<void>();
-  const releaseDelete = Promise.withResolvers<void>();
-  await page.route(`**${historyPath}*`, async (route) => {
-    if (route.request().method() !== "DELETE") {
-      await route.continue();
-      return;
-    }
-    deleteRequested.resolve();
-    await releaseDelete.promise;
-    await route.continue();
-  });
+  const deletion = await holdHistoryDelete(page, periodId, todayDate);
 
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
   const modal = await openHistoryWithEntries(page, periodId, todayDate);
@@ -637,13 +630,13 @@ test("keeps a newer history draft focused after a delayed deletion resolves", as
     .getByRole("button", { name: "削除を確定" })
     .dispatchEvent("click");
   await expect(deleteRow.getByText("履歴を削除中です。")).toBeVisible();
-  await deleteRequested.promise;
+  await deletion.requested;
 
   await draftRow.getByRole("button", { name: "編集" }).click();
   const draftAmount = modal.locator("li.editing").getByLabel("入力額 (円)");
   await draftAmount.fill("1300");
   await expect(draftAmount).toBeFocused();
-  releaseDelete.resolve();
+  deletion.release();
 
   await expect(deleteRow).toHaveCount(0);
   await expect(draftAmount).toHaveValue("1300");

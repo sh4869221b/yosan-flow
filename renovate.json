@@ -21,11 +21,6 @@
   },
   "packageRules": [
     {
-      "description": "Create stable patch/minor PRs immediately; pull request CI is the authoritative validation gate.",
-      "matchUpdateTypes": ["patch", "minor"],
-      "matchCurrentVersion": "!/^0\\./"
-    },
-    {
       "description": "Require Dependency Dashboard approval for major updates.",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
@@ -39,28 +34,6 @@
       "description": "Create minor update PRs automatically, including 0.x minors; retain the usual CI and release-age requirements.",
       "matchUpdateTypes": ["minor"],
       "dependencyDashboardApproval": false
-    },
-    {
-      "description": "Require Dependency Dashboard approval for major updates to core framework, runtime, deployment, database, and primary UI dependencies.",
-      "matchPackageNames": [
-        "@internationalized/date",
-        "@playwright/test",
-        "@sveltejs/adapter-cloudflare",
-        "@sveltejs/kit",
-        "@sveltejs/vite-plugin-svelte",
-        "bits-ui",
-        "cf",
-        "drizzle-kit",
-        "drizzle-orm",
-        "effect",
-        "svelte",
-        "svelte-check",
-        "typescript",
-        "vite",
-        "vitest"
-      ],
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true
     },
     {
       "description": "Keep the Fallow quality-gate version exact; inherit npm release-age and major-approval policies.",

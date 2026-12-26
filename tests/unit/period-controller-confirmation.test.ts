@@ -15,11 +15,11 @@ import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revis
 import {
   createSummary,
   jsonResponse,
+  forPeriod,
 } from "./day-entry-controller-test-fixtures";
 import {
   confirmationBody,
   createController,
-  forPeriod,
   proposal,
   successorPeriod,
   targetPeriod,
@@ -61,12 +61,11 @@ it.each(["current", "newer warning", "newer revision", "other period"])(
     await settled(executions[0]);
     expect(controller.periodUpdateProposal).toEqual(proposal);
 
-    sync.markPending(targetPeriod.id, targetPeriod.startDate);
-    sync.markPending(successorPeriod.id, successorPeriod.startDate);
+    sync.markPending(targetPeriod.id);
+    sync.markPending(successorPeriod.id);
     controller.confirmPeriodUpdate();
     await settled(confirmStarted.promise);
-    if (scenario === "newer warning")
-      sync.markPending(targetPeriod.id, targetPeriod.startDate);
+    if (scenario === "newer warning") sync.markPending(targetPeriod.id);
     if (scenario === "newer revision") revision.advance(targetPeriod.id);
     const response =
       scenario === "other period"
@@ -852,7 +851,6 @@ it("owns a proposal edited on the later period and invalidates either side", () 
       previousId: targetPeriod.id,
       nextId: successorPeriod.id,
       requestSequence: 1,
-      selectedPeriodId: successorPeriod.id,
       previousRevision: revision.get(targetPeriod.id),
       nextRevision: revision.get(successorPeriod.id),
     },
@@ -873,8 +871,7 @@ it("owns a proposal edited on the later period and invalidates either side", () 
   expect(state.pending).toBeNull();
 });
 
-it("confirms and publishes an edit to the later period using its own URL", async () => {
-  const revision = createPeriodSummaryRevision();
+function createLaterPeriodEdit() {
   const reverse = {
     ...proposal,
     editedPeriodId: successorPeriod.id,
@@ -897,6 +894,12 @@ it("confirms and publishes an edit to the later period using its own URL", async
     ...selectedSummary,
     startDate: reverse.next.after.startDate,
   };
+  return { reverse, selectedSummary, updatedSummary };
+}
+
+it("confirms and publishes an edit to the later period using its own URL", async () => {
+  const revision = createPeriodSummaryRevision();
+  const { reverse, selectedSummary, updatedSummary } = createLaterPeriodEdit();
   const order: string[] = [];
   let puts = 0;
   vi.stubGlobal(
@@ -944,25 +947,11 @@ it.each(["cancel", "stale-previous", "stale-next", "saved-refresh"])(
   "handles later-period confirmation %s without publishing an unrelated summary",
   async (scenario) => {
     const revision = createPeriodSummaryRevision();
-    const reverse = {
-      ...proposal,
-      editedPeriodId: successorPeriod.id,
-      previous: {
-        ...proposal.previous,
-        after: { ...proposal.previous.after, endDate: "2026-07-12" },
-      },
-      next: {
-        ...proposal.next,
-        after: { ...proposal.next.after, startDate: "2026-07-13" },
-      },
-    };
-    const selected = {
-      ...forPeriod(createSummary(0), successorPeriod.id),
-      startDate: successorPeriod.startDate,
-      endDate: successorPeriod.endDate,
-      budgetYen: successorPeriod.budgetYen,
-    };
-    const saved = { ...selected, startDate: reverse.next.after.startDate };
+    const {
+      reverse,
+      selectedSummary: selected,
+      updatedSummary: saved,
+    } = createLaterPeriodEdit();
     const calls: string[] = [];
     let puts = 0;
     let failRefresh = true;

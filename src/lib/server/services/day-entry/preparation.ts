@@ -3,7 +3,6 @@ import type {
   BudgetPeriodRecord,
   BudgetPeriodRepository,
 } from "#lib/server/db/budget-period-repository.ts";
-import { toEffectError } from "#lib/server/effect/runtime.ts";
 import { isDateWithinPeriod } from "#lib/server/domain/budget-period.ts";
 import type { PeriodDayEntryCommand } from "#lib/server/services/day-entry-service.ts";
 import { DateOutOfPeriodError, PeriodNotFoundError } from "./errors";
@@ -25,23 +24,20 @@ type EntryPreparationInput = {
   now: () => string;
 };
 
-export function validatePeriodDateEffect(input: {
-  date: string;
-  period: BudgetPeriodRecord;
-}): Effect.Effect<void, Error> {
-  return Effect.try({
-    try: () => {
-      if (
-        !isDateWithinPeriod(
-          input.date,
-          input.period.startDate,
-          input.period.endDate,
-        )
-      ) {
-        throw new DateOutOfPeriodError(input.date, input.period.id);
-      }
-    },
-    catch: toEffectError,
+export function validatePeriodDateEffect(
+  budgetPeriodRepository: BudgetPeriodRepository,
+  periodId: string,
+  date: string,
+): Effect.Effect<BudgetPeriodRecord, Error> {
+  return Effect.gen(function* () {
+    const period = yield* budgetPeriodRepository.findById(periodId);
+    if (!period) {
+      return yield* Effect.fail(new PeriodNotFoundError(periodId));
+    }
+    if (!isDateWithinPeriod(date, period.startDate, period.endDate)) {
+      return yield* Effect.fail(new DateOutOfPeriodError(date, periodId));
+    }
+    return period;
   });
 }
 
@@ -52,18 +48,11 @@ export function prepareEntryEffect(
     const memo = input.execute.command.memo ?? null;
     const nowIso = input.now();
 
-    const period = yield* input.budgetPeriodRepository.findById(
+    const period = yield* validatePeriodDateEffect(
+      input.budgetPeriodRepository,
       input.execute.command.periodId,
+      input.execute.command.date,
     );
-    if (!period) {
-      return yield* Effect.fail(
-        new PeriodNotFoundError(input.execute.command.periodId),
-      );
-    }
-    yield* validatePeriodDateEffect({
-      date: input.execute.command.date,
-      period,
-    });
 
     return {
       ...input.execute,

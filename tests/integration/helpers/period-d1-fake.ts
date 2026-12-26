@@ -76,8 +76,8 @@ export function createPeriodAwareD1Fake(
         throw error;
       }
     },
-    async exec() {
-      return { count: 0, duration: 0 };
+    async exec(sql) {
+      throw new Error(`Unhandled exec() in D1 fake: ${sql}`);
     },
     withSession() {
       throw new Error("D1 sessions are not implemented in this test fake");

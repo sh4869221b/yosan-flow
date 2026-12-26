@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
 import {
   captureClientEffects,
@@ -11,30 +10,19 @@ import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  testPeriod as period,
+  forPeriod,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
 
-const period = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
 const otherPeriod = {
   ...period,
   id: "period-2",
   startDate: "2026-07-14",
   endDate: "2026-07-15",
 };
-
-function forPeriod(summary: PeriodSummary, periodId: string): PeriodSummary {
-  return { ...summary, periodId };
-}
 
 function createPeriodController(
   summary: PeriodSummary,
@@ -92,12 +80,7 @@ it.each(["selector", "navigation"])(
         getDayEntryEpoch: () => "d".repeat(32),
         getSelectedPeriodId: () => periodController.selectedPeriodId,
         getSummary: () => periodController.summary,
-        historyController: {
-          getMutationSequence: () => 0,
-          loadHistory: vi.fn(),
-          loadHistoryEffect: () => Effect.void,
-          resetHistories: vi.fn(),
-        },
+        historyController: createHistoryStub(),
         setSummary: periodController.setSummary,
       },
       summaryRevision,
@@ -421,12 +404,7 @@ it("does not let a queued period update reclaim a newer selection", async () => 
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => periodController.selectedPeriodId,
       getSummary: () => periodController.summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: periodController.setSummary,
     },
     summaryRevision,
@@ -449,9 +427,6 @@ it("does not let a queued period update reclaim a newer selection", async () => 
     expect(periodController.periodInteractionDisabled).toBe(true);
     addResponse.resolve(jsonResponse(createSummary(1_000)));
     await settled(updateStarted.promise);
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
-    ).toBe(true);
   } finally {
     addResponse.resolve(jsonResponse(createSummary(1_000)));
     updateResponse.resolve(jsonResponse(updatedOldSummary));

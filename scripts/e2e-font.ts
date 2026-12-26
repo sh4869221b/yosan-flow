@@ -59,7 +59,7 @@ export async function prepareFont(font: Font, directory: string) {
       return path;
     } catch (error) {
       errors.push(error);
-      console.error(`Font download from ${origin} failed; trying next source`);
+      console.error(`Font download from ${origin} failed`);
     }
   }
   throw new AggregateError(

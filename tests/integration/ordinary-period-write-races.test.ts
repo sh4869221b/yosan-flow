@@ -108,14 +108,10 @@ describe("ordinary period writes against concurrent SQLite changes", () => {
       kind === "create"
         ? repository.createPeriod(values)
         : repository.updatePeriod(values);
-    const result = await Promise.allSettled([runApiEffect(operation)]);
+    await expect(runApiEffect(operation)).rejects.toMatchObject({
+      code: expect.toBeOneOf([validationCode, "PERIOD_UPDATE_CONFLICT"]),
+    });
     expect(injectedState).toBeDefined();
-    expect(result[0].status).toBe("rejected");
-    if (result[0].status === "rejected") {
-      expect([validationCode, "PERIOD_UPDATE_CONFLICT"]).toContain(
-        result[0].reason.code,
-      );
-    }
     expect(state(db)).toEqual(injectedState);
   }
 
@@ -132,12 +128,12 @@ describe("ordinary period writes against concurrent SQLite changes", () => {
       1,
     );
     const failure = result.find(({ status }) => status === "rejected");
-    expect(failure?.status).toBe("rejected");
-    if (failure?.status === "rejected") {
-      expect(["PERIOD_OVERLAP", "PERIOD_UPDATE_CONFLICT"]).toContain(
-        failure.reason.code,
-      );
-    }
+    expect(failure).toMatchObject({
+      status: "rejected",
+      reason: {
+        code: expect.toBeOneOf(["PERIOD_OVERLAP", "PERIOD_UPDATE_CONFLICT"]),
+      },
+    });
     expect(db.prepare("SELECT * FROM budget_periods").all()).toHaveLength(1);
   });
 

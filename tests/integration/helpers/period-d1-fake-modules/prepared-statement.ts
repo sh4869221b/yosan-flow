@@ -1,12 +1,8 @@
 import type { D1PreparedStatement } from "#lib/server/db/d1-types.ts";
 import { applyBudgetPeriodMutation } from "./budget-period-sql";
 import { createD1Result } from "./d1-result";
-import {
-  applySqlMutation,
-  selectFirstRow,
-  selectRawRows,
-} from "./sql-dispatch";
-import { toBudgetPeriodRawRow } from "./raw-row-mapping";
+import { applySqlMutation, selectRawRows } from "./sql-dispatch";
+import { rowProjector } from "./raw-row-mapping";
 import type { PeriodAwareD1FakeState } from "./table-state";
 
 export type PreparedStatementObserver = (statement: {
@@ -47,13 +43,14 @@ export function createPeriodAwarePreparedStatement(
   }
 
   function returningBudgetPeriods() {
+    const project = rowProjector("budget_periods", sql);
     options.onStatementRun?.({ sql, args: [...boundArgs] });
     return applyBudgetPeriodMutation(
       sql,
       boundArgs,
       state,
       options.linkedBoundaryChangesOverride,
-    ).map((row) => toBudgetPeriodRawRow(sql, row));
+    ).map(project);
   }
 
   const statement: D1PreparedStatement = {
@@ -61,11 +58,11 @@ export function createPeriodAwarePreparedStatement(
       boundArgs = args;
       return statement;
     },
-    async first<T = unknown>() {
-      return selectFirstRow<T>(sql, boundArgs, state);
+    async first() {
+      throw new Error(`Unhandled first() in D1 fake: ${sql}`);
     },
-    async all<T = unknown>() {
-      return createD1Result([] as T[]);
+    async all() {
+      throw new Error(`Unhandled all() in D1 fake: ${sql}`);
     },
     raw: rawRows,
     async run<T = Record<string, unknown>>() {
@@ -73,9 +70,7 @@ export function createPeriodAwarePreparedStatement(
       const selection = /^select (.*?) from /i.exec(sql)?.[1];
       if (selection) {
         // D1 returns named columns for both SELECT statements in a batch.
-        const columns = [...selection.matchAll(/"(\w+)"/g)].map(
-          ([, column]) => column,
-        );
+        const columns = selection.replaceAll('"', "").split(", ");
         const rows = selectRawRows(sql, boundArgs, state).map((values) =>
           Object.fromEntries(
             columns.map((column, index) => [column, values[index]]),

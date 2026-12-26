@@ -8,18 +8,10 @@ import { containerConfig } from "./e2e-container-config.ts";
 
 const config = containerConfig();
 const require = createRequire(import.meta.url);
-const testRequire = createRequire(
-  require.resolve("@playwright/test/package.json"),
-);
-const playwrightRequire = createRequire(
-  testRequire.resolve("playwright/package.json"),
-);
-const core = playwrightRequire.resolve("playwright-core/package.json");
-for (const path of [
-  require.resolve("@playwright/test/package.json"),
-  testRequire.resolve("playwright/package.json"),
-  core,
-])
+const test = require.resolve("@playwright/test/package.json");
+const playwright = createRequire(test).resolve("playwright/package.json");
+const core = createRequire(playwright).resolve("playwright-core/package.json");
+for (const path of [test, playwright, core])
   assert.equal(
     JSON.parse(readFileSync(path, "utf8")).version,
     config.playwrightVersion,

@@ -1,8 +1,7 @@
-import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import * as dailyEntry from "#lib/server/domain/daily-entry.ts";
-import { createD1BudgetPeriodRepository } from "#lib/server/db/budget-period-repository.ts";
 import {
+  createD1BudgetPeriodRepository,
   createInMemoryBudgetPeriodRepository,
   type BudgetPeriodRecord,
   type LinkedPeriodBoundaryUpdateCommand,
@@ -10,40 +9,13 @@ import {
 } from "#lib/server/db/budget-period-repository.ts";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
-
-const target: BudgetPeriodRecord = {
-  id: "target",
-  startDate: "2026-06-21",
-  endDate: "2026-07-20",
-  budgetYen: 100_000,
-  status: "active",
-  predecessorPeriodId: null,
-  createdAt: "2026-06-01T00:00:00.000Z",
-  updatedAt: "2026-06-01T00:00:00.000Z",
-};
-
-const successor: BudgetPeriodRecord = {
-  id: "successor",
-  startDate: "2026-07-21",
-  endDate: "2026-08-19",
-  budgetYen: 120_000,
-  status: "closed",
-  predecessorPeriodId: target.id,
-  createdAt: "2026-06-02T00:00:00.000Z",
-  updatedAt: "2026-06-02T00:00:00.000Z",
-};
-
-const command = {
-  target: {
-    before: target,
-    after: { ...target, endDate: "2026-07-21" },
-  },
-  successor: {
-    before: successor,
-    after: { ...successor, startDate: "2026-07-22" },
-  },
-  nowIso: "2026-07-18T00:00:00.000Z",
-} as unknown as LinkedPeriodBoundaryUpdateCommand;
+import {
+  target,
+  successor,
+  laterBoundary as command,
+  toD1Row,
+  readPair,
+} from "./period-boundary-sql-fixture";
 
 type Seed = {
   readonly periods?: readonly BudgetPeriodRecord[];
@@ -62,19 +34,6 @@ type Harness = {
 };
 
 type Implementation = "d1" | "in-memory";
-
-function toD1Row(period: BudgetPeriodRecord) {
-  return {
-    id: period.id,
-    start_date: period.startDate,
-    end_date: period.endDate,
-    budget_yen: period.budgetYen,
-    status: period.status,
-    predecessor_period_id: period.predecessorPeriodId,
-    created_at: period.createdAt,
-    updated_at: period.updatedAt,
-  };
-}
 
 function createHarness(
   implementation: Implementation,
@@ -104,32 +63,31 @@ function createHarness(
   };
 }
 
-async function readPair(
-  repository: ReturnType<typeof createInMemoryBudgetPeriodRepository>,
-): Promise<readonly [BudgetPeriodRecord, BudgetPeriodRecord]> {
-  const targetRecord = await Effect.runPromise(repository.findById(target.id));
-  const successorRecord = await Effect.runPromise(
-    repository.findById(successor.id),
-  );
-  if (!targetRecord || !successorRecord) {
-    throw new Error("period persistence fixture lost its linked pair");
-  }
-  return [targetRecord, successorRecord];
-}
-
 const implementations: readonly Implementation[] = ["d1", "in-memory"];
 
 describe("linked period boundary persistence", () => {
+  it("ignores inherited properties in the default entry date dictionaries", async () => {
+    const before = { ...target, id: "constructor" };
+    const next = { ...successor, predecessorPeriodId: before.id };
+    const repository = createInMemoryBudgetPeriodRepository([before, next]);
+    await expect(
+      runApiEffect(
+        repository.updateLinkedBoundary({
+          ...command,
+          target: { before, after: { ...command.target.after, id: before.id } },
+          successor: { ...command.successor, before: next },
+        }),
+      ),
+    ).resolves.toMatchObject({ changedCount: 2 });
+  });
+
   it.each(implementations)(
     "atomically updates exactly two linked periods with %s",
     async (implementation) => {
-      // Given one continuous linked pair with unchanged full snapshots
       const harness = createHarness(implementation);
 
-      // When the shared linked-boundary command is executed
       const result = await harness.update(command);
 
-      // Then exactly two records move while successor-owned values stay unchanged
       expect(result.changedCount).toBe(2);
       expect(result.target).toMatchObject({ endDate: "2026-07-21" });
       expect(result.successor).toMatchObject({
@@ -148,7 +106,6 @@ describe("linked period boundary persistence", () => {
   it.each(implementations)(
     "leaves both periods unchanged for every conditional miss with %s",
     async (implementation) => {
-      // Given stale, structurally invalid, overlapping, and daily-state races
       const predecessor = {
         ...target,
         id: "predecessor",
@@ -265,13 +222,11 @@ describe("linked period boundary persistence", () => {
         },
       ];
 
-      // When each command observes a gate miss
       for (const conflict of conflicts) {
         const harness = createHarness(implementation, conflict.seed);
         const before = await harness.readPair();
         const failure = harness.update(conflict.input ?? command);
 
-        // Then it reports a typed conflict and preserves both records
         await expect(failure, conflict.name).rejects.toMatchObject({
           code: "PERIOD_UPDATE_CONFLICT",
         });
@@ -298,10 +253,8 @@ describe("linked period boundary persistence", () => {
     const harness = createHarness("d1", { linkedBoundaryChangesOverride: 1 });
     const before = await harness.readPair();
 
-    // When the single CASE statement reports one changed row
     const failure = harness.update(command);
 
-    // Then the repository raises its invariant error and accepts no partial state
     await expect(failure).rejects.toMatchObject({
       code: "LINKED_PERIOD_BOUNDARY_INVARIANT",
     });

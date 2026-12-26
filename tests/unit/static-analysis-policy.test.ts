@@ -97,16 +97,11 @@ describe("static analysis policy", () => {
     ]);
   });
 
-  it("limits the nonreactive Map exception to the documented declaration", async () => {
+  it("enforces reactive collections in Svelte controllers without exceptions", async () => {
     const filePath = "src/lib/dashboard/history-controller-state.svelte.ts";
     const [result] = await eslint.lintFiles([filePath]);
     expect(result.messages).toEqual([]);
-    expect(result.suppressedMessages.length).toBeGreaterThan(0);
-    expect(
-      result.suppressedMessages.every(
-        ({ ruleId }) => ruleId === "svelte/prefer-svelte-reactivity",
-      ),
-    ).toBe(true);
+    expect(result.suppressedMessages).toEqual([]);
     const config = await eslint.calculateConfigForFile(filePath);
     expect(config?.rules?.["svelte/prefer-svelte-reactivity"]).toEqual([2]);
     const source = readFileSync(join(repositoryRoot, filePath), "utf8");

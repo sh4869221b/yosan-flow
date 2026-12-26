@@ -8,10 +8,6 @@ const expectedFields = new Set([
   "idempotencyKey",
 ]);
 
-function isMemo(value) {
-  return value == null || (typeof value === "string" && value.length <= 500);
-}
-
 function isExpenseObject(value) {
   return (
     value != null &&
@@ -27,7 +23,7 @@ function hasExpenseDetails(date, inputYen, memo) {
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     Number.isSafeInteger(inputYen) &&
     inputYen > 0 &&
-    isMemo(memo)
+    (memo == null || typeof memo === "string")
   );
 }
 
@@ -47,11 +43,13 @@ function parseExpense(body) {
     !isDotKey(idempotencyKey)
   )
     return null;
+  const normalizedMemo = memo?.trim() || null;
+  if (normalizedMemo && normalizedMemo.length > 500) return null;
   return {
     periodSegment,
     date,
     inputYen,
-    memo: memo?.trim() || null,
+    memo: normalizedMemo,
     idempotencyKey,
   };
 }

@@ -7,17 +7,11 @@ import {
   periodSummaryUrl,
 } from "#lib/dashboard/api-urls.ts";
 import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
+import { jsonResponse } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json" },
-    status,
-  });
-}
 
 async function runFetchJsonResult<T>(
   response: Promise<Response>,
@@ -35,12 +29,10 @@ async function runFetchJsonResult<T>(
 
 describe("dashboard API URLs", () => {
   it("encodes all route path segments when identifiers contain reserved characters", () => {
-    // Given
     const periodId = "period/with space?";
     const date = "2026-06-28#meal";
     const historyId = "history/id ?";
 
-    // When / Then
     expect(periodSummaryUrl(periodId)).toBe(
       "/api/periods/period%2Fwith%20space%3F",
     );
@@ -80,16 +72,13 @@ describe("fetchJsonEffect", () => {
   });
 
   it("returns parsed JSON when the response is successful", async () => {
-    // Given
     const body = { periodId: "period-1", totalUsedYen: 1200 };
 
-    // When
     const result = await runFetchJsonResult<typeof body>(
       Promise.resolve(jsonResponse(body)),
       "fallback",
     );
 
-    // Then
     expect(result._tag).toBe("Success");
     if (result._tag === "Success") {
       expect(result.success).toEqual(body);
@@ -97,16 +86,13 @@ describe("fetchJsonEffect", () => {
   });
 
   it("returns structured error.message when a non-OK response provides one", async () => {
-    // Given
     const body = { error: { message: "サーバー側のエラーです。" } };
 
-    // When
     const result = await runFetchJsonResult<unknown>(
       Promise.resolve(jsonResponse(body, 400)),
       "fallback",
     );
 
-    // Then
     expect(result._tag).toBe("Failure");
     if (result._tag === "Failure") {
       expect(result.failure).toBe("サーバー側のエラーです。");
@@ -114,16 +100,13 @@ describe("fetchJsonEffect", () => {
   });
 
   it("returns the fallback error when the non-OK error body is malformed", async () => {
-    // Given
     const response = new Response("not-json", { status: 500 });
 
-    // When
     const result = await runFetchJsonResult<unknown>(
       Promise.resolve(response),
       "fallback",
     );
 
-    // Then
     expect(result._tag).toBe("Failure");
     if (result._tag === "Failure") {
       expect(result.failure).toBe("fallback");
@@ -131,13 +114,10 @@ describe("fetchJsonEffect", () => {
   });
 
   it("returns the fallback error when fetch rejects", async () => {
-    // Given
     const rejection = Promise.reject(new Error("network down"));
 
-    // When
     const result = await runFetchJsonResult<unknown>(rejection, "fallback");
 
-    // Then
     expect(result._tag).toBe("Failure");
     if (result._tag === "Failure") {
       expect(result.failure).toBe("fallback");
@@ -145,16 +125,13 @@ describe("fetchJsonEffect", () => {
   });
 
   it("returns the fallback error when a successful response body is malformed", async () => {
-    // Given
     const response = new Response("not-json", { status: 200 });
 
-    // When
     const result = await runFetchJsonResult<unknown>(
       Promise.resolve(response),
       "fallback",
     );
 
-    // Then
     expect(result._tag).toBe("Failure");
     if (result._tag === "Failure") {
       expect(result.failure).toBe("fallback");

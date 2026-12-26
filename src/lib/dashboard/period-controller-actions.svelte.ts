@@ -135,8 +135,7 @@ export function createPeriodControllerActions(
     refreshCreatedPeriod(): void {
       if (
         dependencies.getInteractionDisabled() ||
-        !dependencies.creation.createState.createdRefreshPending ||
-        dependencies.creation.createState.createdPeriodId == null
+        !dependencies.creation.createState.createdRefreshPending
       )
         return;
       dependencies.creation.createState.setCreatedRefreshing(true);

@@ -43,10 +43,8 @@ describe("period boundary update decision", () => {
     // Given one currently continuous linked successor
     const input = { target, successors: [successor], requested };
 
-    // When an end-date extension reaches that successor
     const result = decidePeriodBoundaryUpdate(input);
 
-    // Then the complete persisted snapshots and exact derived dates are proposed
     expect(result).toEqual({
       kind: "confirmation-required",
       proposal: {
@@ -74,20 +72,17 @@ describe("period boundary update decision", () => {
   });
 
   it("uses the requested target start date in the proposal", () => {
-    // Given a valid requested start that differs from the persisted snapshot
     const requestedWithNewStart = {
       ...requested,
       startDate: "2026-06-22",
     };
 
-    // When the linked boundary proposal is built
     const result = decidePeriodBoundaryUpdate({
       target,
       successors: [successor],
       requested: requestedWithNewStart,
     });
 
-    // Then target after preserves the request rather than the persisted start
     expect(result).toMatchObject({
       kind: "confirmation-required",
       proposal: {
@@ -105,14 +100,12 @@ describe("period boundary update decision", () => {
     ],
     ["an extension without a successor", "2026-07-21", []],
   ])("keeps %s on the ordinary update path", (_case, endDate, successors) => {
-    // Given a request that does not require a linked boundary move
     const input = {
       target,
       successors,
       requested: { ...requested, endDate },
     };
 
-    // When the boundary decision is made
     const result = decidePeriodBoundaryUpdate(input);
 
     // Then existing update validation remains authoritative
@@ -197,12 +190,10 @@ describe("period boundary update decision", () => {
   });
 
   it("rejects multiple or invalid successors", () => {
-    // Given each invalid linked-successor state
     const secondSuccessor = { ...successor, id: "period-successor-2" };
     const brokenSuccessor = { ...successor, startDate: "2026-07-22" };
     const tooShortSuccessor = { ...successor, endDate: "2026-07-21" };
 
-    // When and then each boundary decision is attempted
     expect(() =>
       decidePeriodBoundaryUpdate({
         target,
@@ -232,11 +223,9 @@ describe("period boundary update decision", () => {
   });
 
   it("exposes the stable boundary error contracts", () => {
-    // Given the stable domain errors
     const multipleSuccessorsError = new PeriodMultipleSuccessorsError();
     const updateConflictError = new PeriodUpdateConflictError();
 
-    // When and then their machine codes and public messages are observed
     expect(PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR).toEqual({
       code: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
       message: "この変更には関連する期間の確認が必要です。",

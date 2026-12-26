@@ -3,9 +3,6 @@
   import { cn } from "#lib/utils.ts";
   import RangeCalendarCell from "./range-calendar-cell.svelte";
   import RangeCalendarDay from "./range-calendar-day.svelte";
-  import RangeCalendarGridBody from "./range-calendar-grid-body.svelte";
-  import RangeCalendarGridHead from "./range-calendar-grid-head.svelte";
-  import RangeCalendarGridRow from "./range-calendar-grid-row.svelte";
   import RangeCalendarGrid from "./range-calendar-grid.svelte";
   import RangeCalendarHeadCell from "./range-calendar-head-cell.svelte";
   import RangeCalendarHeader from "./range-calendar-header.svelte";
@@ -58,24 +55,24 @@
     </RangeCalendarHeader>
     {#each months as month (month.value.toString())}
       <RangeCalendarGrid>
-        <RangeCalendarGridHead>
-          <RangeCalendarGridRow>
+        <RangeCalendarPrimitive.GridHead>
+          <RangeCalendarPrimitive.GridRow>
             {#each weekdays as weekday, index (index)}
               <RangeCalendarHeadCell>{weekday}</RangeCalendarHeadCell>
             {/each}
-          </RangeCalendarGridRow>
-        </RangeCalendarGridHead>
-        <RangeCalendarGridBody>
+          </RangeCalendarPrimitive.GridRow>
+        </RangeCalendarPrimitive.GridHead>
+        <RangeCalendarPrimitive.GridBody>
           {#each month.weeks as weekDates, weekIndex (`${month.value.toString()}-${weekIndex}`)}
-            <RangeCalendarGridRow>
+            <RangeCalendarPrimitive.GridRow>
               {#each weekDates as date (date.toString())}
                 <RangeCalendarCell {date} month={month.value}>
                   <RangeCalendarDay />
                 </RangeCalendarCell>
               {/each}
-            </RangeCalendarGridRow>
+            </RangeCalendarPrimitive.GridRow>
           {/each}
-        </RangeCalendarGridBody>
+        </RangeCalendarPrimitive.GridBody>
       </RangeCalendarGrid>
     {/each}
   {/snippet}

@@ -1,7 +1,7 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import { expect, test } from "@playwright/test";
 import {
   configureDashboardDayEntryE2E,
-  isExactDayEntryAddResponse,
   openDayEntryAndWaitForHistory,
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
@@ -164,9 +164,7 @@ test("blocks dismissal and resubmission while saving", async ({
   await expect(modal).toBeVisible();
   await expect(modal).toContainText(`対象日: ${todayDate}`);
   expect(addRequestCount).toBe(1);
-  const addResponse = page.waitForResponse((response) =>
-    isExactDayEntryAddResponse(response, addUrl),
-  );
+  const addResponse = waitForResponse(page, addUrl, "POST");
   releaseSave.resolve();
   expect((await addResponse).ok()).toBe(true);
   await expect(modal).toBeHidden();
@@ -194,19 +192,14 @@ test("returns focus to the calendar origin and announces an accepted save", asyn
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
   await waitForDashboardReady(page);
   await origin.focus();
-  const initialHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" && response.url() === historyUrl,
-  );
+  const initialHistoryResponse = waitForResponse(page, historyUrl, "GET");
   await origin.press("Enter");
   await expect(modal).toBeVisible();
   expect((await initialHistoryResponse).ok()).toBe(true);
 
   await modal.getByLabel("追加する支出額 (円)").fill("1200");
   await modal.getByLabel("メモ").fill("昼食");
-  const saveResponse = page.waitForResponse((response) =>
-    isExactDayEntryAddResponse(response, addUrl),
-  );
+  const saveResponse = waitForResponse(page, addUrl, "POST");
   await modal.getByLabel("追加する支出額 (円)").press("Enter");
   expect((await saveResponse).ok()).toBe(true);
   await expect(modal).toBeHidden();
@@ -217,10 +210,7 @@ test("returns focus to the calendar origin and announces an accepted save", asyn
     fullPage: true,
   });
 
-  const reopenedHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" && response.url() === historyUrl,
-  );
+  const reopenedHistoryResponse = waitForResponse(page, historyUrl, "GET");
   await origin.press("Enter");
   await expect(modal).toBeVisible();
   expect((await reopenedHistoryResponse).ok()).toBe(true);

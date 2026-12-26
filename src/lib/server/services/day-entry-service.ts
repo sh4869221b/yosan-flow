@@ -110,27 +110,23 @@ export class DayEntryService {
   updateHistoryEntry(
     command: UpdateHistoryCommand,
   ): Effect.Effect<HistoryReplayResult, Error> {
-    return Effect.gen({ self: this }, function* () {
-      const memo = command.memo ?? null;
-      return yield* replayHistoryMutationEffect({
-        ...this.createHistoryMutationInput(command),
-        mutateTarget: (history) => ({
-          ...history,
-          inputYen: command.inputYen,
-          memo,
-        }),
-      });
+    const memo = command.memo ?? null;
+    return replayHistoryMutationEffect({
+      ...this.createHistoryMutationInput(command),
+      mutateTarget: (history) => ({
+        ...history,
+        inputYen: command.inputYen,
+        memo,
+      }),
     });
   }
 
   deleteHistoryEntry(
     command: HistoryMutationCommand,
   ): Effect.Effect<HistoryReplayResult, Error> {
-    return Effect.gen({ self: this }, function* () {
-      return yield* replayHistoryMutationEffect({
-        ...this.createHistoryMutationInput(command),
-        mutateTarget: () => null,
-      });
+    return replayHistoryMutationEffect({
+      ...this.createHistoryMutationInput(command),
+      mutateTarget: () => null,
     });
   }
 

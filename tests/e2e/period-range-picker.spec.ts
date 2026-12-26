@@ -1,5 +1,14 @@
+import {
+  holdResponse,
+  waitForResponse,
+} from "./period-operation-state-helpers";
 import { openCreateAdvancedSettings } from "./create-advanced-helpers";
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 import { seedPeriod } from "./helpers/db";
 import {
   expectCalendarDayFitsCell,
@@ -9,7 +18,26 @@ import {
   getBaseUrl,
   resetTestData,
   waitForDashboardReady,
+  expectNoHorizontalOverflow,
 } from "./dashboard-shared";
+
+async function seedSeptemberPeriod(
+  request: APIRequestContext,
+  periodId: string,
+): Promise<void> {
+  await seedPeriod(request, getBaseUrl(), {
+    periodId,
+    startDate: "2026-09-01",
+    endDate: "2026-09-30",
+    budgetYen: 120000,
+  });
+}
+
+async function openRangeSettings(page: Page, periodId: string): Promise<void> {
+  await page.goto(`${getBaseUrl()}/?periodId=${periodId}`);
+  await waitForDashboardReady(page);
+  await page.getByText("期間の日付や予算を変更する").click();
+}
 
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 
@@ -21,16 +49,9 @@ test("raw input retains invalid text, associates errors, and makes no mutation",
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-360",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-360");
 
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-360`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-360");
 
   let mutationCount = 0;
   page.on("request", (request) => {
@@ -106,16 +127,9 @@ test("calendar sync publishes a partial selection without retaining the old end"
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-calendar-sync",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-calendar-sync");
 
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-calendar-sync`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-calendar-sync");
 
   const calendar = page.locator("[data-range-calendar-root]").first();
   await calendar
@@ -173,15 +187,8 @@ for (const scenario of [
     request,
   }) => {
     const periodId = "p-range-calendar-reselect";
-    await seedPeriod(request, getBaseUrl(), {
-      periodId,
-      startDate: "2026-09-01",
-      endDate: "2026-09-30",
-      budgetYen: 120000,
-    });
-    await page.goto(`${getBaseUrl()}/?periodId=${periodId}`);
-    await waitForDashboardReady(page);
-    await page.getByText("期間の日付や予算を変更する").click();
+    await seedSeptemberPeriod(request, periodId);
+    await openRangeSettings(page, periodId);
 
     let mutations = 0;
     page.on("request", (request) => {
@@ -223,16 +230,9 @@ test("calendar starts a fresh range from invalid and reversed controlled raw val
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-calendar-raw",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-calendar-raw");
 
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-calendar-raw`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-calendar-raw");
 
   const start = page.getByTestId("current-period-range-start");
   const end = page.getByTestId("current-period-range-end");
@@ -267,12 +267,7 @@ test("calendar synchronizes a parent period reset without retaining its old rang
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-calendar-reset-current",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-calendar-reset-current");
   await seedPeriod(request, getBaseUrl(), {
     periodId: "p-range-calendar-reset-next",
     startDate: "2026-10-01",
@@ -280,9 +275,7 @@ test("calendar synchronizes a parent period reset without retaining its old rang
     budgetYen: 120000,
   });
 
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-calendar-reset-current`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-calendar-reset-current");
 
   const calendar = page.locator("[data-range-calendar-root]").first();
   await calendar
@@ -310,17 +303,10 @@ test("calendar keyboard follows the manual inputs and updates the controlled ran
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-calendar-keyboard",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-calendar-keyboard");
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-calendar-keyboard`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-calendar-keyboard");
 
   const start = page.getByTestId("current-period-range-start");
   const end = page.getByTestId("current-period-range-end");
@@ -351,11 +337,7 @@ test("calendar keyboard follows the manual inputs and updates the controlled ran
   await expect(start).toHaveValue("2026-09-02");
   await expect(end).toHaveValue("");
   await expectVisibleCalendarFocus(septemberSecond, "rgb(255, 255, 255)");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
 
   if (process.env.YOSAN_FLOW_EVIDENCE_DIR) {
     await page.screenshot({
@@ -370,30 +352,12 @@ test("calendar disables its mouse and keyboard controls while a range save is he
   request,
 }) => {
   const periodId = "p-range-calendar-disabled";
-  await seedPeriod(request, getBaseUrl(), {
-    periodId,
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, periodId);
 
-  await page.goto(`${getBaseUrl()}/?periodId=${periodId}`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, periodId);
 
   const periodUrl = `${getBaseUrl()}/api/periods/${periodId}`;
-  const arrived = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  await page.route(periodUrl, async (route) => {
-    if (route.request().method() !== "PUT") {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    arrived.resolve();
-    await released.promise;
-    await route.fulfill({ response });
-  });
+  const pending = await holdResponse(page, periodUrl, "PUT");
 
   const start = page.getByTestId("current-period-range-start");
   const end = page.getByTestId("current-period-range-end");
@@ -410,7 +374,7 @@ test("calendar disables its mouse and keyboard controls while a range save is he
     await start.fill("2026-09-02");
     await end.fill("2026-09-29");
     await page.getByTestId("current-period-range-apply").click();
-    await arrived.promise;
+    await pending.arrived;
 
     await expect(start).toBeDisabled();
     await expect(end).toBeDisabled();
@@ -432,7 +396,7 @@ test("calendar disables its mouse and keyboard controls while a range save is he
     await expect(start).toHaveValue("2026-09-02");
     await expect(end).toHaveValue("2026-09-29");
 
-    released.resolve();
+    pending.release();
     await expect(start).toBeEnabled();
     await expect(end).toBeEnabled();
     await expect(previousMonth).toBeEnabled();
@@ -442,7 +406,7 @@ test("calendar disables its mouse and keyboard controls while a range save is he
       await expect(control).toHaveCSS("opacity", "1");
     }
   } finally {
-    released.resolve();
+    pending.release();
     await page.unrouteAll({ behavior: "wait" });
   }
 });
@@ -451,17 +415,10 @@ test("calendar keeps day controls usable on a mobile viewport", async ({
   page,
   request,
 }) => {
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-calendar-mobile",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-calendar-mobile");
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`${getBaseUrl()}/?periodId=p-range-calendar-mobile`);
-  await waitForDashboardReady(page);
-  await page.getByText("期間の日付や予算を変更する").click();
+  await openRangeSettings(page, "p-range-calendar-mobile");
 
   const day = page
     .locator("[data-range-calendar-root]")
@@ -475,11 +432,7 @@ test("calendar keeps day controls usable on a mobile viewport", async ({
   await expect(day).toHaveAttribute("data-selected", "");
   await expectVisibleCalendarFocus(day, "rgb(36, 95, 49)");
   await expectCalendarDayFitsCell(day);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
   if (process.env.YOSAN_FLOW_EVIDENCE_DIR) {
     await page.screenshot({
       path: `${process.env.YOSAN_FLOW_EVIDENCE_DIR}/task-3-mobile.png`,
@@ -512,10 +465,10 @@ test("create apply preserves raw drafts until valid and reaches both create POST
   await expect(page.getByTestId("initial-period-range-end")).toHaveValue(
     "2026-10-31",
   );
-  const initialCreate = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      response.url() === `${getBaseUrl()}/api/periods`,
+  const initialCreate = waitForResponse(
+    page,
+    `${getBaseUrl()}/api/periods`,
+    "POST",
   );
   await page.getByRole("button", { name: "期間を作成" }).click();
   const initialResponse = await initialCreate;
@@ -529,12 +482,7 @@ test("create apply preserves raw drafts until valid and reaches both create POST
   await expect(page.getByText("期間: 2026-10-01 - 2026-10-31")).toBeVisible();
 
   await resetTestData(request);
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-range-create-current",
-    startDate: "2026-09-01",
-    endDate: "2026-09-30",
-    budgetYen: 120000,
-  });
+  await seedSeptemberPeriod(request, "p-range-create-current");
   await page.goto(getBaseUrl());
   await waitForDashboardReady(page);
   await page.getByText("次の予算期間を作成する").click();
@@ -546,10 +494,10 @@ test("create apply preserves raw drafts until valid and reaches both create POST
   await expect(additionalId).toHaveValue("custom-additional-id");
   await page.getByTestId("create-period-range-apply").click();
   await expect(additionalId).toHaveValue("custom-additional-id");
-  const additionalCreate = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      response.url() === `${getBaseUrl()}/api/periods`,
+  const additionalCreate = waitForResponse(
+    page,
+    `${getBaseUrl()}/api/periods`,
+    "POST",
   );
   await page.getByRole("button", { name: "期間を作成" }).click();
   const additionalResponse = await additionalCreate;

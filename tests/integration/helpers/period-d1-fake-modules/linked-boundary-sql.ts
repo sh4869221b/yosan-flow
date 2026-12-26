@@ -118,8 +118,8 @@ function toRow(record: BudgetPeriodRecord): BudgetPeriodRow {
 function listEntryDates(
   state: PeriodAwareD1FakeState,
 ): LinkedBoundaryOwnedEntryDates {
-  const totalDates: Record<string, string[]> = {};
-  const historyDates: Record<string, string[]> = {};
+  const totalDates = Object.create(null) as Record<string, string[]>;
+  const historyDates = Object.create(null) as Record<string, string[]>;
   for (const total of state.dailyTotals.values()) {
     (totalDates[total.budget_period_id] ??= []).push(total.date);
   }
@@ -137,7 +137,8 @@ export function applyLinkedBoundaryMutation(
 ): BudgetPeriodRow[] | null {
   const normalizedSql = sql.toLowerCase();
   if (
-    !normalizedSql.includes("linked_boundary_input") ||
+    !normalizedSql.startsWith('with "linked_boundary_input"') ||
+    !normalizedSql.includes('update "budget_periods" set ') ||
     !normalizedSql.includes("case")
   ) {
     return null;

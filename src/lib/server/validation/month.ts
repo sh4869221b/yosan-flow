@@ -2,11 +2,7 @@ import { Effect, Predicate } from "effect";
 import { isSafeYen } from "#lib/server/domain/yen.ts";
 import { toApiErrorResponseResult } from "#lib/server/effect/result.ts";
 import { ApiRouteError } from "#lib/server/effect/api-route-error.ts";
-import {
-  isNonBlankPeriodId,
-  isReservedPeriodId,
-  isWellFormedPeriodId,
-} from "#lib/period-id.js";
+import { isNonBlankPeriodId, isReservedPeriodId } from "#lib/period-id.js";
 
 export { ApiRouteError };
 
@@ -30,7 +26,7 @@ export function parseNewPeriodId(value: unknown): string {
     );
   }
   const id = parsePeriodId(value);
-  if (!isWellFormedPeriodId(id)) {
+  if (!id.isWellFormed()) {
     throw new ApiRouteError(
       400,
       "INVALID_PERIOD_ID",

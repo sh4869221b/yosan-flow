@@ -11,13 +11,6 @@
     "sourceMap": true,
     "strict": true
   },
-  "include": [
-    "src",
-    "test",
-    "tests",
-    "scripts",
-    "*.config.ts",
-    "vite.config.js"
-  ],
+  "include": ["src", "tests", "scripts", "*.config.ts"],
   "exclude": ["node_modules", "src/service-worker"]
 }

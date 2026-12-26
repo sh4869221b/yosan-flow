@@ -21,7 +21,7 @@ it("does not expose an old reconciliation error after selection changes", async 
   let selectedPeriodId = "period-1";
   let selectedDate = "2026-07-12";
   const sync = createDayEntrySyncState(() => selectedPeriodId);
-  sync.markPending(selectedPeriodId, selectedDate);
+  sync.markPending(selectedPeriodId);
   const revision = createPeriodSummaryRevision(sync.captureSummarySync);
   let summary = createSummary(0);
   const controller = createHistoryControllerState(
@@ -37,7 +37,7 @@ it("does not expose an old reconciliation error after selection changes", async 
     revision,
   );
 
-  controller.updateHistory({
+  const mutation = controller.updateHistory({
     historyId: "history-1",
     inputYen: 1_000,
     memo: "old selection",
@@ -56,7 +56,8 @@ it("does not expose an old reconciliation error after selection changes", async 
   selectedPeriodId = "period-2";
   selectedDate = "2026-07-13";
   oldHistoryResponse.resolve(jsonResponse({ histories: [] }));
-  await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+  await mutation;
+  expect(controller.historyMutatingId).toBeNull();
 
   expect(controller.historyError).toBeNull();
 });

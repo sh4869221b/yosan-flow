@@ -18,7 +18,7 @@ if [[ ${E2E_LINUX_RUNNER:-} == 1 ]]; then
     printf '{"stage":"total","startedAt":%s,"completedAt":%s,"status":%s}\n' "$started" "$(date +%s%3N)" "$status" > .tmp-container-e2e/total-timing.json
   }
   trap record_total EXIT
-  node scripts/e2e-container-config.ts > .tmp-container-e2e/config.json
+  node scripts/e2e-container-config.ts >/dev/null
   store="$PWD/.tmp-container-store"
   prepare_fonts() {
     local pin=tooling/ci/container/font.json deb

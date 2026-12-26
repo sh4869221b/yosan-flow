@@ -6,6 +6,10 @@ import {
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
 import { seedPeriod } from "./helpers/db";
+import {
+  holdResponse,
+  waitForResponse,
+} from "./period-operation-state-helpers";
 import { addDays, getBaseUrl, getCurrentJstDate } from "./dashboard-shared";
 
 configureDashboardDayEntryE2E();
@@ -20,10 +24,6 @@ test("keeps history edits after stale summary and history responses", async ({
   const historyPath = `${summaryPath}/days/${encodeURIComponent(todayDate)}/history`;
   const summaryUrl = new URL(summaryPath, baseUrl).href;
   const historyUrl = new URL(historyPath, baseUrl).href;
-  const staleSummaryCaptured = Promise.withResolvers<void>();
-  const staleSummaryReleased = Promise.withResolvers<void>();
-  const staleHistoryCaptured = Promise.withResolvers<void>();
-  const staleHistoryReleased = Promise.withResolvers<void>();
 
   await page.goto(`${baseUrl}/?periodId=${encodeURIComponent(periodId)}`);
   const modal = await openDayEntryAndWaitForHistory({
@@ -31,12 +31,7 @@ test("keeps history edits after stale summary and history responses", async ({
     periodId,
     date: todayDate,
   });
-  await page.route(summaryUrl, async (route) => {
-    const response = await route.fetch();
-    staleSummaryCaptured.resolve();
-    await staleSummaryReleased.promise;
-    await route.fulfill({ response });
-  });
+  const staleSummary = await holdResponse(page, summaryUrl, "GET");
 
   await modal.getByLabel("追加する支出額 (円)").fill("2000");
   await modal.getByLabel("メモ").fill("mutation race");
@@ -47,12 +42,9 @@ test("keeps history edits after stale summary and history responses", async ({
     date: todayDate,
     responseAssertionContext: "stale summary setup",
   });
-  await staleSummaryCaptured.promise;
+  expect((await staleSummary.arrived).ok()).toBe(true);
 
-  const reopenedHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" && response.url() === historyUrl,
-  );
+  const reopenedHistoryResponse = waitForResponse(page, historyUrl, "GET");
   await page.getByTestId(`calendar-day-${todayDate}`).click();
   await expect(modal).toBeVisible();
   expect((await reopenedHistoryResponse).ok()).toBe(true);
@@ -62,32 +54,45 @@ test("keeps history edits after stale summary and history responses", async ({
   let editingRow = modal.locator("li.editing");
   await editingRow.getByLabel("入力額 (円)").fill("1000");
   await editingRow.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(
-    page
-      .getByTestId(`calendar-day-${todayDate}`)
-      .getByTestId(`used-${todayDate}`),
-  ).toHaveText("1000 円");
+  const used = page
+    .getByTestId(`calendar-day-${todayDate}`)
+    .getByTestId(`used-${todayDate}`);
+  await expect(used).toHaveText("1000 円");
 
-  await page.route(historyUrl, async (route) => {
-    const response = await route.fetch();
-    staleHistoryCaptured.resolve();
-    await staleHistoryReleased.promise;
-    await route.fulfill({ response });
+  const staleHistory = await holdResponse(page, historyUrl, "GET");
+  const staleSummaryDelivered = waitForResponse(page, summaryUrl, "GET");
+  staleSummary.release();
+  const oldSummary = await staleSummaryDelivered;
+  expect(await oldSummary.finished()).toBeNull();
+  expect(await oldSummary.json()).toMatchObject({
+    dailyRows: expect.arrayContaining([
+      expect.objectContaining({ date: todayDate, usedYen: 2000 }),
+    ]),
   });
-  staleSummaryReleased.resolve();
-  await staleHistoryCaptured.promise;
+  expect((await staleHistory.arrived).ok()).toBe(true);
+  await expect(used).toHaveText("1000 円");
+  await expect(historyRow).toContainText("入力 1000 円");
 
   await historyRow.getByRole("button", { name: "編集" }).click();
   editingRow = modal.locator("li.editing");
   await editingRow.getByLabel("入力額 (円)").fill("500");
   await editingRow.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(
-    page
-      .getByTestId(`calendar-day-${todayDate}`)
-      .getByTestId(`used-${todayDate}`),
-  ).toHaveText("500 円");
+  await expect(used).toHaveText("500 円");
 
-  staleHistoryReleased.resolve();
+  const staleHistoryDelivered = waitForResponse(page, historyUrl, "GET");
+  staleHistory.release();
+  const oldHistory = await staleHistoryDelivered;
+  expect(await oldHistory.finished()).toBeNull();
+  expect(await oldHistory.json()).toMatchObject({
+    histories: [
+      expect.objectContaining({ inputYen: 1000, memo: "mutation race" }),
+    ],
+  });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  await expect(used).toHaveText("500 円");
   await expect(historyRow).toContainText("入力 500 円");
   await expect(historyRow).not.toContainText("入力 1000 円");
 });
@@ -127,10 +132,10 @@ test("keeps a new period history load after an old period edit settles", async (
 
   const currentHistoryPath = `/api/periods/${encodeURIComponent(currentPeriodId)}/days/${encodeURIComponent(todayDate)}/history`;
   const currentHistoryUrl = new URL(currentHistoryPath, baseUrl).href;
-  const currentHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      response.url() === currentHistoryUrl,
+  const currentHistoryResponse = waitForResponse(
+    page,
+    currentHistoryUrl,
+    "GET",
   );
   await page.getByTestId(`calendar-day-${todayDate}`).click();
   expect((await currentHistoryResponse).ok()).toBe(true);
@@ -159,20 +164,13 @@ test("keeps a new period history load after an old period edit settles", async (
   await editingRow.getByRole("button", { name: "保存", exact: true }).click();
   await oldMutationCaptured.promise;
 
-  const futureHistoryCaptured = Promise.withResolvers<void>();
-  const futureHistoryReleased = Promise.withResolvers<void>();
   const futureHistoryPath = `/api/periods/${encodeURIComponent(futurePeriodId)}/days/${encodeURIComponent(futureStartDate)}/history`;
   const futureHistoryUrl = new URL(futureHistoryPath, baseUrl).href;
-  await page.route(futureHistoryUrl, async (route) => {
-    const response = await route.fetch();
-    futureHistoryCaptured.resolve();
-    await futureHistoryReleased.promise;
-    await route.fulfill({ response });
-  });
+  const futureHistory = await holdResponse(page, futureHistoryUrl, "GET");
   await page.getByTestId("period-select").selectOption(futurePeriodId);
   await expect(page.getByTestId("period-id")).toContainText(futurePeriodId);
   await page.getByTestId(`calendar-day-${futureStartDate}`).click();
-  await futureHistoryCaptured.promise;
+  expect((await futureHistory.arrived).ok()).toBe(true);
 
   const oldMutationDelivered = page.waitForResponse(
     (response) =>
@@ -184,12 +182,8 @@ test("keeps a new period history load after an old period edit settles", async (
   expect((await oldMutationDelivered).ok()).toBe(true);
   await expect(page.getByTestId("period-id")).toContainText(futurePeriodId);
 
-  const futureHistoryDelivered = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      response.url() === futureHistoryUrl,
-  );
-  futureHistoryReleased.resolve();
+  const futureHistoryDelivered = waitForResponse(page, futureHistoryUrl, "GET");
+  futureHistory.release();
   expect((await futureHistoryDelivered).ok()).toBe(true);
   await expect(modal).toContainText(`対象日: ${futureStartDate}`);
   await expect(modal.getByText("履歴を読み込み中...")).toBeHidden();

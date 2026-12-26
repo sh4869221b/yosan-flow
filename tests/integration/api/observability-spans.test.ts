@@ -319,15 +319,13 @@ describe("business spans around actual mutation work", () => {
       ),
     ).toHaveLength(1);
     expect(spans.every((span) => !span.pending)).toBe(true);
-    expect(log.mock.calls).toEqual([
-      [
-        expect.objectContaining({
-          operation: "day.add",
-          outcome: "success",
-          status: 204,
-        }),
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        operation: "day.add",
+        outcome: "success",
+        status: 204,
+      }),
+    );
   });
 
   it("nests proposal and confirmation work under stable update parents and rejects replay", async () => {
@@ -357,14 +355,12 @@ describe("business spans around actual mutation work", () => {
       ["api.budget_period.update", undefined],
       ["api.budget_period.linked_boundary.propose", "api.budget_period.update"],
     ]);
-    expect(log.mock.calls).toEqual([
-      [
-        expect.objectContaining({
-          operation: "period.boundary.propose",
-          status: 409,
-        }),
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        operation: "period.boundary.propose",
+        status: 409,
+      }),
+    );
     spans.length = 0;
     log.mockClear();
     const confirmation = { ...UPDATE_REQUEST, confirmation: body.proposal };
@@ -389,14 +385,12 @@ describe("business spans around actual mutation work", () => {
       },
       { "app.operation": "summary.calculate" },
     ]);
-    expect(log.mock.calls).toEqual([
-      [
-        expect.objectContaining({
-          operation: "period.boundary.confirm",
-          status: 200,
-        }),
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        operation: "period.boundary.confirm",
+        status: 200,
+      }),
+    );
     spans.length = 0;
     const stale = await put(fixture, confirmation);
     expect(stale.status).toBe(409);

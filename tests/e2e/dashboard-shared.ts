@@ -1,4 +1,9 @@
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 4173;
@@ -29,6 +34,54 @@ export async function waitForSurfaceAnimations(
       element.getAnimations().map((animation) => animation.finished),
     );
   });
+}
+
+export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+}
+
+export async function expectResponsiveSheet(
+  page: Page,
+  sheet: Locator,
+): Promise<void> {
+  for (const width of [375, 760, 761, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await waitForSurfaceAnimations(sheet);
+    const bounds = await sheet.boundingBox();
+    if (!bounds) throw new Error("Missing sheet");
+    if (width <= 760) {
+      expect(bounds.x).toBeCloseTo(0, 0);
+      expect(bounds.width).toBeCloseTo(width, 0);
+      expect(bounds.y + bounds.height).toBeCloseTo(844, 0);
+    } else {
+      expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
+      expect(bounds.y + bounds.height / 2).toBeCloseTo(422, 0);
+    }
+  }
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await waitForSurfaceAnimations(sheet);
+  expect(
+    await sheet.evaluate(
+      (element) => element.scrollHeight > element.clientHeight,
+    ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.body.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await sheet.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
 }
 
 export function getCurrentJstDate(): string {
@@ -62,24 +115,12 @@ export async function resetTestData(request: APIRequestContext): Promise<void> {
   if (!response.ok()) {
     throw new Error(`Failed to reset test data: ${response.status()}`);
   }
-  const body = (await response.json()) as {
-    after: {
-      budgetPeriods: number;
-      dailyOperationHistories: number;
-      dailyTotals: number;
-    };
-    before: {
-      budgetPeriods: number;
-      dailyOperationHistories: number;
-      dailyTotals: number;
-    };
-    completedAt: string;
-    ok: boolean;
-    startedAt: string;
-  };
+  const body = await response.json();
   if (
-    !body.ok ||
-    Object.values(body.after).some((rowCount) => rowCount !== 0)
+    body?.ok !== true ||
+    body.after?.budgetPeriods !== 0 ||
+    body.after.dailyOperationHistories !== 0 ||
+    body.after.dailyTotals !== 0
   ) {
     throw new Error(`Failed to clear test data: ${JSON.stringify(body)}`);
   }

@@ -15,10 +15,6 @@ import {
   PeriodUpdateConflictError,
 } from "#lib/server/services/period-update/period-update-types.ts";
 
-async function parseJson(response: Response): Promise<unknown> {
-  return response.json();
-}
-
 describe("API error response mapping", () => {
   it("preserves validation route errors", async () => {
     const response = toApiErrorResponse(
@@ -26,7 +22,7 @@ describe("API error response mapping", () => {
     );
 
     expect(response.status).toBe(400);
-    await expect(parseJson(response)).resolves.toEqual({
+    await expect(response.json()).resolves.toEqual({
       error: {
         code: "INVALID_BODY",
         message: "リクエスト JSON が不正です。",
@@ -44,7 +40,7 @@ describe("API error response mapping", () => {
     );
 
     expect(response.status).toBe(503);
-    await expect(parseJson(response)).resolves.toEqual({
+    await expect(response.json()).resolves.toEqual({
       error: {
         code: "UPSTREAM_UNAVAILABLE",
         message: "上流サービスが利用できません。",
@@ -117,7 +113,7 @@ describe("API error response mapping", () => {
       const response = toApiErrorResponse(error);
 
       expect(response.status).toBe(status);
-      await expect(parseJson(response)).resolves.toEqual({
+      await expect(response.json()).resolves.toEqual({
         error: {
           code,
           message,
@@ -160,7 +156,7 @@ describe("API error response mapping", () => {
   ])("masks DB failures and unrecognized codes as 500", async (error) => {
     const response = toApiErrorResponse(error);
     expect(response.status).toBe(500);
-    await expect(parseJson(response)).resolves.toMatchObject({
+    await expect(response.json()).resolves.toMatchObject({
       error: { code: "INTERNAL_ERROR" },
     });
   });
@@ -171,7 +167,7 @@ describe("API error response mapping", () => {
     );
 
     expect(response.status).toBe(500);
-    await expect(parseJson(response)).resolves.toEqual({
+    await expect(response.json()).resolves.toEqual({
       error: {
         code: "INTERNAL_ERROR",
         message: "サーバーエラーが発生しました。",

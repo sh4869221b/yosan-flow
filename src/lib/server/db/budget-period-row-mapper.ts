@@ -10,6 +10,22 @@ export function clonePeriod(record: BudgetPeriodRecord): BudgetPeriodRecord {
   return { ...record };
 }
 
+export function budgetPeriodRecordsMatch(
+  current: Readonly<BudgetPeriodRecord> | undefined,
+  snapshot: Readonly<BudgetPeriodRecord>,
+): boolean {
+  return (
+    current?.id === snapshot.id &&
+    current.startDate === snapshot.startDate &&
+    current.endDate === snapshot.endDate &&
+    current.budgetYen === snapshot.budgetYen &&
+    current.status === snapshot.status &&
+    current.predecessorPeriodId === snapshot.predecessorPeriodId &&
+    current.createdAt === snapshot.createdAt &&
+    current.updatedAt === snapshot.updatedAt
+  );
+}
+
 export function assertValidBudgetPeriodRow(row: BudgetPeriodRow): void {
   // D1 is a separate input boundary; its SQL constraints do not ensure that
   // dates are real calendar dates or amounts fit in a safe JS integer.

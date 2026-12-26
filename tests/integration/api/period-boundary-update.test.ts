@@ -4,7 +4,9 @@ import {
   NOW,
   SUCCESSOR_ID,
   TARGET_ID,
+  UNCHANGED_PERIODS,
   UPDATE_REQUEST,
+  UPDATE_CONFLICT,
   put,
   readPeriods,
   seedLinkedPeriods,
@@ -15,15 +17,44 @@ import "./period-boundary-update-validation-scenarios";
 import "./period-boundary-update-d1-scenarios";
 
 describe("linked period boundary PUT workflow", () => {
+  it.each([
+    ["constructor", false],
+    ["constructor", true],
+    ["__proto__", true],
+  ])("confirms period ID %s with entries: %s", async (periodId, hasEntries) => {
+    const fixture = createFixture(NOW);
+    await seedLinkedPeriods(fixture, periodId);
+    if (hasEntries) {
+      await runApiEffect(
+        fixture.services.dayEntryService.addDailyAmount({
+          periodId,
+          date: "2026-06-21",
+          inputYen: 100,
+          memo: null,
+        }),
+      );
+    }
+    const response = await put(fixture, UPDATE_REQUEST, periodId);
+    expect(response.status).toBe(409);
+    const preview: PreviewBody = await response.json();
+    const confirmation = await put(
+      fixture,
+      { ...UPDATE_REQUEST, confirmation: preview.proposal },
+      periodId,
+    );
+    expect(confirmation.status).toBe(200);
+    expect(await readPeriods(fixture)).toMatchObject([
+      { id: periodId, endDate: "2026-07-21" },
+      { id: SUCCESSOR_ID, startDate: "2026-07-22" },
+    ]);
+  });
+
   it("returns a proposal without writing and confirms it atomically", async () => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
 
-    // When
     const previewResponse = await put(fixture, UPDATE_REQUEST);
 
-    // Then
     expect(previewResponse.status).toBe(409);
     const previewBody: PreviewBody = await previewResponse.json();
     expect(previewBody).toEqual({
@@ -33,10 +64,7 @@ describe("linked period boundary PUT workflow", () => {
       },
       proposal: expect.any(Object),
     });
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20", budgetYen: 100_000 },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21", budgetYen: 80_000 },
-    ]);
+    expect(await readPeriods(fixture)).toMatchObject(UNCHANGED_PERIODS);
 
     const confirmResponse = await put(fixture, {
       ...UPDATE_REQUEST,
@@ -162,7 +190,6 @@ describe("linked period boundary PUT workflow", () => {
   });
 
   it("rejects stale or impossible confirmations", async () => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
     const request = {
@@ -179,20 +206,13 @@ describe("linked period boundary PUT workflow", () => {
       }),
     );
 
-    // When
     const response = await put(fixture, {
       ...request,
       confirmation: previewBody.proposal,
     });
 
-    // Then
     expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({
-      error: {
-        code: "PERIOD_UPDATE_CONFLICT",
-        message: "確認後に予算期間が変更されたため、もう一度操作してください。",
-      },
-    });
+    await expect(response.json()).resolves.toEqual(UPDATE_CONFLICT);
     expect(await readPeriods(fixture)).toMatchObject([
       { id: TARGET_ID, endDate: "2026-07-20", budgetYen: 100_000 },
       { id: SUCCESSOR_ID, startDate: "2026-07-21", budgetYen: 81_000 },

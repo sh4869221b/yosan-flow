@@ -63,18 +63,14 @@ describe("mutation terminal events", () => {
     );
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject(period);
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "success",
-          status: 201,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "success",
+      status: 201,
+    });
 
     log.mockClear();
     const updated = await fixture.updatePeriod(
@@ -88,18 +84,14 @@ describe("mutation terminal events", () => {
       periodId: period.id,
       budgetYen: 120000,
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.update",
-          route: "/api/periods/[periodId]",
-          method: "PUT",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.update",
+      route: "/api/periods/[periodId]",
+      method: "PUT",
+      outcome: "success",
+      status: 200,
+    });
 
     log.mockClear();
     const added = await fixture.addDay(
@@ -110,18 +102,14 @@ describe("mutation terminal events", () => {
       periodId: period.id,
       plannedTotalYen: 1200,
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "day.add",
-          route: `${dayRoute}/add`,
-          method: "POST",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "day.add",
+      route: `${dayRoute}/add`,
+      method: "POST",
+      outcome: "success",
+      status: 200,
+    });
 
     log.mockClear();
     const edited = await fixture.mutateHistory.PATCH(
@@ -135,18 +123,14 @@ describe("mutation terminal events", () => {
       summary: { plannedTotalYen: 800 },
       histories: [{ id: "private-history", inputYen: 800 }],
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "history.update",
-          route: `${dayRoute}/history/[historyId]`,
-          method: "PATCH",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "history.update",
+      route: `${dayRoute}/history/[historyId]`,
+      method: "PATCH",
+      outcome: "success",
+      status: 200,
+    });
 
     log.mockClear();
     const removed = await fixture.mutateHistory.DELETE(
@@ -157,18 +141,14 @@ describe("mutation terminal events", () => {
       summary: { plannedTotalYen: 0 },
       histories: [],
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "history.delete",
-          route: `${dayRoute}/history/[historyId]`,
-          method: "DELETE",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "history.delete",
+      route: `${dayRoute}/history/[historyId]`,
+      method: "DELETE",
+      outcome: "success",
+      status: 200,
+    });
 
     log.mockClear();
     const overwritten = await fixture.overwriteDay(
@@ -176,18 +156,14 @@ describe("mutation terminal events", () => {
     );
     expect(overwritten.status).toBe(200);
     expect(await overwritten.json()).toMatchObject({ plannedTotalYen: 600 });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "day.overwrite",
-          route: `${dayRoute}/overwrite`,
-          method: "PUT",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "day.overwrite",
+      route: `${dayRoute}/overwrite`,
+      method: "PUT",
+      outcome: "success",
+      status: 200,
+    });
 
     log.mockClear();
     expect(
@@ -208,19 +184,15 @@ describe("mutation terminal events", () => {
     expect(await invalid.json()).toMatchObject({
       error: { code: "INVALID_AMOUNT" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "day.add",
-          route: `${dayRoute}/add`,
-          method: "POST",
-          outcome: "validation",
-          error_code: "INVALID_AMOUNT",
-          status: 400,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "day.add",
+      route: `${dayRoute}/add`,
+      method: "POST",
+      outcome: "validation",
+      error_code: "INVALID_AMOUNT",
+      status: 400,
+    });
 
     log.mockClear();
     const missing = await fixture.mutateHistory.DELETE(
@@ -230,19 +202,15 @@ describe("mutation terminal events", () => {
     expect(await missing.json()).toMatchObject({
       error: { code: "HISTORY_NOT_FOUND" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "history.delete",
-          route: `${dayRoute}/history/[historyId]`,
-          method: "DELETE",
-          outcome: "validation",
-          error_code: "HISTORY_NOT_FOUND",
-          status: 404,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "history.delete",
+      route: `${dayRoute}/history/[historyId]`,
+      method: "DELETE",
+      outcome: "validation",
+      error_code: "HISTORY_NOT_FOUND",
+      status: 404,
+    });
 
     log.mockClear();
     const overlap = await fixture.createPeriod(
@@ -252,19 +220,15 @@ describe("mutation terminal events", () => {
     expect(await overlap.json()).toMatchObject({
       error: { code: "PERIOD_OVERLAP" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "conflict",
-          error_code: "PERIOD_OVERLAP",
-          status: 400,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "conflict",
+      error_code: "PERIOD_OVERLAP",
+      status: 400,
+    });
   });
 
   it("keeps malformed JSON and invalid confirmation on the initial update operation", async () => {
@@ -283,19 +247,15 @@ describe("mutation terminal events", () => {
           message: "リクエスト JSON が不正です。",
         },
       });
-      expect(log.mock.calls).toEqual([
-        [
-          {
-            event: "operation.completed",
-            operation: "period.update",
-            route: "/api/periods/[periodId]",
-            method: "PUT",
-            outcome: "validation",
-            error_code: "INVALID_BODY",
-            status: 400,
-          },
-        ],
-      ]);
+      expect(log).toHaveBeenCalledExactlyOnceWith({
+        event: "operation.completed",
+        operation: "period.update",
+        route: "/api/periods/[periodId]",
+        method: "PUT",
+        outcome: "validation",
+        error_code: "INVALID_BODY",
+        status: 400,
+      });
     }
   });
 
@@ -310,19 +270,15 @@ describe("mutation terminal events", () => {
       code: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
       message: "この変更には関連する期間の確認が必要です。",
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.boundary.propose",
-          route: "/api/periods/[periodId]",
-          method: "PUT",
-          outcome: "conflict",
-          error_code: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
-          status: 409,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.boundary.propose",
+      route: "/api/periods/[periodId]",
+      method: "PUT",
+      outcome: "conflict",
+      error_code: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
+      status: 409,
+    });
 
     await runApiEffect(
       fixture.services.updatePeriod(SUCCESSOR_ID, {
@@ -340,19 +296,15 @@ describe("mutation terminal events", () => {
     expect(await stale.json()).toMatchObject({
       error: { code: "PERIOD_UPDATE_CONFLICT" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.boundary.confirm",
-          route: "/api/periods/[periodId]",
-          method: "PUT",
-          outcome: "conflict",
-          error_code: "PERIOD_UPDATE_CONFLICT",
-          status: 409,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.boundary.confirm",
+      route: "/api/periods/[periodId]",
+      method: "PUT",
+      outcome: "conflict",
+      error_code: "PERIOD_UPDATE_CONFLICT",
+      status: 409,
+    });
 
     const fresh: PreviewBody = await (
       await put(fixture, UPDATE_REQUEST)
@@ -367,18 +319,14 @@ describe("mutation terminal events", () => {
       endDate: UPDATE_REQUEST.endDate,
       budgetYen: UPDATE_REQUEST.budgetYen,
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.boundary.confirm",
-          route: "/api/periods/[periodId]",
-          method: "PUT",
-          outcome: "success",
-          status: 200,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.boundary.confirm",
+      route: "/api/periods/[periodId]",
+      method: "PUT",
+      outcome: "success",
+      status: 200,
+    });
   });
 
   it("preserves mapped error responses while excluding raw errors and unregistered codes", async () => {
@@ -398,19 +346,15 @@ describe("mutation terminal events", () => {
         message: "サーバーエラーが発生しました。",
       },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "unexpected_error",
-          error_code: "INTERNAL_ERROR",
-          status: 500,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "unexpected_error",
+      error_code: "INTERNAL_ERROR",
+      status: 500,
+    });
 
     log.mockClear();
     create.mockReturnValueOnce(
@@ -423,19 +367,15 @@ describe("mutation terminal events", () => {
     expect(await explicit.json()).toEqual({
       error: { code: "private-code", message: "private message" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "validation",
-          error_code: "UNKNOWN_ERROR",
-          status: 400,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "validation",
+      error_code: "UNKNOWN_ERROR",
+      status: 400,
+    });
   });
 
   it("logs the committed write as successful when its summary read fails", async () => {
@@ -455,18 +395,14 @@ describe("mutation terminal events", () => {
     expect(
       await runApiEffect(fixture.services.listDailyTotalsByPeriodId(period.id)),
     ).toMatchObject([{ totalUsedYen: 1200 }]);
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "day.add",
-          route: `${dayRoute}/add`,
-          method: "POST",
-          outcome: "success",
-          status: 204,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "day.add",
+      route: `${dayRoute}/add`,
+      method: "POST",
+      outcome: "success",
+      status: 204,
+    });
   });
 
   it("emits once through the public D1 path on success and mapped failure", async () => {
@@ -476,18 +412,14 @@ describe("mutation terminal events", () => {
     const response = await POST(event("POST", "/api/periods", period));
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject(period);
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "success",
-          status: 201,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "success",
+      status: 201,
+    });
     log.mockClear();
     const invalid = await POST(
       event("POST", "/api/periods", { ...period, budgetYen: -1 }),
@@ -496,41 +428,32 @@ describe("mutation terminal events", () => {
     expect(await invalid.json()).toMatchObject({
       error: { code: "INVALID_AMOUNT" },
     });
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "validation",
-          error_code: "INVALID_AMOUNT",
-          status: 400,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "validation",
+      error_code: "INVALID_AMOUNT",
+      status: 400,
+    });
   });
 
   it("logs public initialization failure and preserves the rejected request", async () => {
     vi.stubEnv("YOSAN_FLOW_FORCE_IN_MEMORY_DEV", undefined);
-    cloudflareRuntime.env = { DB: createPeriodAwareD1Fake() };
     cloudflareRuntime.env = {};
     const log = captureLogs();
     await expect(POST(event("POST", "/api/periods", period))).rejects.toThrow(
       "D1 binding DB is required",
     );
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          event: "operation.completed",
-          operation: "period.create",
-          route: "/api/periods",
-          method: "POST",
-          outcome: "unexpected_error",
-          error_code: "INTERNAL_ERROR",
-          status: 500,
-        },
-      ],
-    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      event: "operation.completed",
+      operation: "period.create",
+      route: "/api/periods",
+      method: "POST",
+      outcome: "unexpected_error",
+      error_code: "INTERNAL_ERROR",
+      status: 500,
+    });
   });
 });

@@ -4,20 +4,11 @@ import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revis
 import {
   createSummary,
   jsonResponse,
+  testPeriod as firstPeriod,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const firstPeriod = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
 const secondPeriod = {
   ...firstPeriod,
   id: "period-2",

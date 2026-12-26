@@ -21,7 +21,6 @@
     readonly summary: HeaderSummary | null;
     readonly periods: readonly PeriodOption[];
     readonly selectedPeriodId: string | null;
-    readonly saving: boolean;
     readonly interactionDisabled: boolean;
     readonly loading: boolean;
     readonly selectPeriod: (_payload: { readonly periodId: string }) => void;
@@ -32,7 +31,6 @@
     today,
     periods,
     selectedPeriodId,
-    saving,
     interactionDisabled,
     loading,
     selectPeriod,
@@ -55,10 +53,9 @@
     if (!loading) selectValue = selectedPeriodId ?? "";
   });
 
-  function handleSelectPeriod(event: Event): void {
-    if (!(event.currentTarget instanceof HTMLSelectElement)) {
-      return;
-    }
+  function handleSelectPeriod(
+    event: Event & { currentTarget: HTMLSelectElement },
+  ): void {
     selectPeriod({ periodId: event.currentTarget.value });
   }
 </script>
@@ -82,7 +79,7 @@
       data-testid="period-select"
       bind:value={selectValue}
       onchange={handleSelectPeriod}
-      disabled={saving || interactionDisabled || loading}
+      disabled={interactionDisabled || loading}
     >
       {#each periods as period (period.id)}
         <NativeSelect.Option value={period.id}>

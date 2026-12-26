@@ -8,7 +8,7 @@ Bundle `worker.mjs` with its relative import of `src/lib/period-id.js` when buil
 
 ## Message and result
 
-The queue accepts JSON with only `periodId`, `date` (JST civil date), `inputYen` (positive integer), optional `memo` (trimmed, at most 500 characters), and `idempotencyKey`. Resolve the period and read the existing key epoch before sending, then use `<epoch>.dot_<uuid-without-hyphens>`. Do not retry with a different key if delivery is uncertain. Do not reuse a key for different values. No credentials should be put in a message.
+The queue accepts JSON with only `periodId`, `date` (JST civil date), `inputYen` (positive integer), optional `memo` (at most 500 characters after trimming leading and trailing whitespace), and `idempotencyKey`. Resolve the period and read the existing key epoch before sending, then use `<epoch>.dot_<uuid-without-hyphens>`. Do not retry with a different key if delivery is uncertain. Do not reuse a key for different values. No credentials should be put in a message.
 
 Before enqueueing, copy the raw `periodId` from the app record, preserving spaces, percent signs and other characters exactly. Reject an empty or whitespace-only ID, the exact IDs `.` and `..` (URL dot segments), or an ID containing an unpaired UTF-16 surrogate (URI encoding cannot represent it). Tell the caller which condition prevented enqueueing. Pass the original ID in JSON. The consumer encodes it once as a path segment for the fixed add API.
 

@@ -94,12 +94,10 @@ describe("day entry commit safety through the API and SQLite", () => {
       const retry = createHandler({ services: reloaded });
       const results = await Promise.all([call(retry), call(retry)]);
       expect(results.map(({ status }) => status)).toEqual([200, 200]);
-      const [history] = await runApiEffect(
+      const histories = await runApiEffect(
         services.listHistoryByDate(periodId, date),
       );
-      expect(
-        await runApiEffect(services.listHistoryByDate(periodId, date)),
-      ).toEqual([
+      expect(histories).toEqual([
         expect.objectContaining({
           inputYen: 300,
           beforeTotalYen: 0,
@@ -111,7 +109,7 @@ describe("day entry commit safety through the API and SQLite", () => {
         services.dayEntryService.deleteHistoryEntry({
           periodId,
           date,
-          historyId: history.id,
+          historyId: histories[0].id,
         }),
       );
       expect((await call(retry)).status).toBe(200);
