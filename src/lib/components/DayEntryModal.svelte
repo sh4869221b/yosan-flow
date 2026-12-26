@@ -71,6 +71,7 @@
   }: Props = $props();
 
   let dialogTitle = $state<HTMLElement | null>(null);
+  let historyPanel: HistoryPanel | undefined = $state();
 
   function handleOpenChange(open: boolean): void {
     if (!open && !saving) {
@@ -84,10 +85,10 @@
   }
 
   function handleEscapeKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || !saving) {
-      return;
+    if (event.defaultPrevented) return;
+    if (historyPanel?.cancelActiveAction() || saving) {
+      event.preventDefault();
     }
-    event.preventDefault();
   }
 
   function preventOutsideDismissal(event: PointerEvent): void {
@@ -169,6 +170,7 @@
         aria-labelledby="day-entry-history-heading"
       >
         <HistoryPanel
+          bind:this={historyPanel}
           {isOpen}
           {date}
           {histories}

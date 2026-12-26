@@ -277,11 +277,8 @@ test("keeps an unsent history edit local and restores its edit button", async ({
   const row = modal.locator("li").filter({ hasText: memo });
   const editButton = row.getByRole("button", { name: "編集" });
   let patchCount = 0;
-  await page.route("**/history/*", async (route) => {
-    if (route.request().method() === "PATCH") {
-      patchCount += 1;
-    }
-    await route.continue();
+  page.on("request", (outgoing) => {
+    if (outgoing.method() === "PATCH") patchCount++;
   });
 
   await editButton.click();
@@ -309,6 +306,17 @@ test("keeps an unsent history edit local and restores its edit button", async ({
   const saveButton = editingRow.getByRole("button", { name: "保存" });
   await saveButton.focus();
   await saveButton.press("Escape");
+  await expect(editButton).toBeFocused();
+  expect(patchCount).toBe(0);
+
+  await editButton.click();
+  await expect(amount).toBeFocused();
+  await amount.fill("1300");
+  await page.keyboard.press("Shift+Tab");
+  await expect(modal.getByRole("button", { name: "支出を追加" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeVisible();
+  await expect(editingRow).toHaveCount(0);
   await expect(editButton).toBeFocused();
   expect(patchCount).toBe(0);
   await editButton.press("Escape");
@@ -462,11 +470,8 @@ test("keeps history deletion local until confirmation and restores its trigger",
   const memo = "confirm before delete";
   await seedHistory(request, periodId, todayDate, memo);
   let deleteCount = 0;
-  await page.route("**/history/*", async (route) => {
-    if (route.request().method() === "DELETE") {
-      deleteCount += 1;
-    }
-    await route.continue();
+  page.on("request", (outgoing) => {
+    if (outgoing.method() === "DELETE") deleteCount++;
   });
 
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
@@ -498,6 +503,19 @@ test("keeps history deletion local until confirmation and restores its trigger",
     fullPage: true,
   });
   await cancelButton.click();
+  await expect(deleteButton).toBeFocused();
+
+  await deleteButton.click();
+  await expect(cancelButton).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(row.getByRole("button", { name: "編集" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeVisible();
+  await expect(cancelButton).toHaveCount(0);
+  await expect(deleteButton).toBeFocused();
+  expect(deleteCount).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
 });
 
 test("retries a failed confirmed deletion once and restores deletion focus", async ({

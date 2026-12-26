@@ -14,7 +14,6 @@ import type {
   DailyTotalRecord,
   DailyTotalRepository,
 } from "#lib/server/db/daily-total-repository.ts";
-import type { HistoryReplayResult } from "#lib/server/services/day-entry-service.ts";
 import { replayDailyHistories } from "./replay";
 import { validatePeriodDateEffect } from "./preparation";
 import { HistoryNotFoundError } from "./errors";
@@ -41,7 +40,7 @@ type ReplayHistoryMutationInput = {
 
 export function replayHistoryMutationEffect(
   input: ReplayHistoryMutationInput,
-): Effect.Effect<HistoryReplayResult, Error> {
+): Effect.Effect<void, Error> {
   return input.databaseClient.transaction((tx) =>
     Effect.gen(function* () {
       const period = yield* validatePeriodDateEffect(
@@ -93,36 +92,21 @@ export function replayHistoryMutationEffect(
         date: input.command.date,
         histories: replayed.histories,
       });
-      const nowIso = input.now();
       if (replayed.histories.length === 0) {
         yield* input.dailyTotalRepository.deleteDailyTotal(tx, {
           date: input.command.date,
           budgetPeriodId: period.id,
         });
-        return {
-          dailyTotal: {
-            date: input.command.date,
-            yearMonth: input.command.date.slice(0, 7),
-            budgetPeriodId: period.id,
-            totalUsedYen: 0,
-            updatedAt: nowIso,
-          },
-          histories: [],
-        };
+        return;
       }
 
-      const dailyTotal = yield* input.dailyTotalRepository.setDailyTotal(tx, {
+      yield* input.dailyTotalRepository.setDailyTotal(tx, {
         date: input.command.date,
         yearMonth: input.command.date.slice(0, 7),
         budgetPeriodId: period.id,
         totalUsedYen: replayed.finalTotalYen,
-        nowIso,
+        nowIso: input.now(),
       });
-
-      return {
-        dailyTotal,
-        histories: replayed.histories,
-      };
     }),
   );
 }

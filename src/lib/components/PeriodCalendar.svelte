@@ -1,12 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { Button } from "#lib/components/ui/button/index.ts";
+  import type { DailyRow } from "#lib/dashboard/controller-types.ts";
   import {
     getCalendarNavigationTarget,
     getInitialFocusDate,
   } from "./calendar/calendar-navigation";
   import { buildMonths } from "./calendar/calendar-grid";
-  import type { DailyRow } from "./calendar/calendar-grid";
   import PeriodCalendarMonth from "./calendar/PeriodCalendarMonth.svelte";
   import CalendarStatusIcon from "./calendar/CalendarStatusIcon.svelte";
   import type { CalendarStatus } from "./calendar/calendar-day-presentation";

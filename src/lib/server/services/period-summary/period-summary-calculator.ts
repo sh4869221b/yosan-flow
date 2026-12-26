@@ -1,18 +1,10 @@
-import { Effect } from "effect";
-import type {
-  BudgetPeriodRecord,
-  BudgetPeriodRepository,
-} from "#lib/server/db/budget-period-repository.ts";
-import { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
+import type { BudgetPeriodRecord } from "#lib/server/db/budget-period-repository.ts";
 import { isDateWithinPeriod } from "#lib/server/domain/budget-period.ts";
-import { toEffectError } from "#lib/server/effect/runtime.ts";
 import { formatJstDate } from "#lib/server/time/jst-format.ts";
 import { summarizeDailyTotals } from "./daily-totals";
 import { getDateIndex, getDateRange, mapDateRange } from "./date-range";
 import { buildFoodPaceSummary, type FoodPaceSummary } from "./food-pace";
 import { createFoodPaceRecommender } from "./recommendations";
-
-export { PeriodNotFoundError };
 
 type PeriodDailyRow = {
   date: string;
@@ -47,28 +39,10 @@ export type PeriodSummary = {
   dailyRows: PeriodDailyRow[];
 };
 
-type BuildPeriodSummaryOptions = {
+type CalculatePeriodSummaryOptions = {
   jstToday?: string;
   dailyTotals?: PeriodSummaryDailyTotal[];
 };
-
-export function buildPeriodSummary(
-  budgetPeriodRepository: BudgetPeriodRepository,
-  periodId: string,
-  options: BuildPeriodSummaryOptions = {},
-): Effect.Effect<PeriodSummary, Error> {
-  return Effect.gen(function* () {
-    const period = yield* budgetPeriodRepository.findById(periodId);
-    if (!period) {
-      return yield* Effect.fail(new PeriodNotFoundError(periodId));
-    }
-
-    return yield* Effect.try({
-      try: () => calculatePeriodSummary(period, options),
-      catch: toEffectError,
-    });
-  });
-}
 
 function getRemainingDayCount(
   range: ReturnType<typeof getDateRange>,
@@ -87,7 +61,7 @@ function getRemainingDayCount(
 
 export function calculatePeriodSummary(
   period: BudgetPeriodRecord,
-  options: BuildPeriodSummaryOptions = {},
+  options: CalculatePeriodSummaryOptions = {},
 ): PeriodSummary {
   const jstToday = options.jstToday ?? formatJstDate(new Date());
   const {

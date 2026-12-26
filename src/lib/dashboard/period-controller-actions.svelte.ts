@@ -90,7 +90,7 @@ export function createPeriodControllerActions(
       runClientEffect(dependencies.refreshSummaryEffect(payload.periodId));
     },
     refreshPeriodConfirmation(): void {
-      if (dependencies.confirmationState.confirmSaving) return;
+      if (isSettingsSaveBlocked()) return;
       runClientEffect(dependencies.refreshConfirmationEffect());
     },
     confirmPeriodUpdate(): void {

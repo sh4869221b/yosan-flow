@@ -1,7 +1,8 @@
 <script lang="ts">
+  import type { DailyRow } from "#lib/dashboard/controller-types.ts";
   import CalendarStatusList from "./CalendarStatusList.svelte";
   import { buildCalendarDayPresentation } from "./calendar-day-presentation";
-  import type { CalendarMonth, DailyRow } from "./calendar-grid";
+  import type { CalendarMonth } from "./calendar-grid";
 
   type Props = {
     month: CalendarMonth;

@@ -57,11 +57,6 @@ export type DayEntryResult = {
   history: DailyHistoryRecord;
 };
 
-export type HistoryReplayResult = {
-  dailyTotal: DailyTotalRecord;
-  histories: DailyHistoryRecord[];
-};
-
 export {
   PeriodNotFoundError,
   DateOutOfPeriodError,
@@ -109,7 +104,7 @@ export class DayEntryService {
 
   updateHistoryEntry(
     command: UpdateHistoryCommand,
-  ): Effect.Effect<HistoryReplayResult, Error> {
+  ): Effect.Effect<void, Error> {
     const memo = command.memo ?? null;
     return replayHistoryMutationEffect({
       ...this.createHistoryMutationInput(command),
@@ -123,7 +118,7 @@ export class DayEntryService {
 
   deleteHistoryEntry(
     command: HistoryMutationCommand,
-  ): Effect.Effect<HistoryReplayResult, Error> {
+  ): Effect.Effect<void, Error> {
     return replayHistoryMutationEffect({
       ...this.createHistoryMutationInput(command),
       mutateTarget: () => null,

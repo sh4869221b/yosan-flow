@@ -179,12 +179,6 @@ export function createPeriodControllerState(
     get createRangeInput() {
       return createState.createRangeInput;
     },
-    get createStartDate() {
-      return createState.createStartDate;
-    },
-    get createEndDate() {
-      return createState.createEndDate;
-    },
     get createPeriodId() {
       return createState.createPeriodId;
     },

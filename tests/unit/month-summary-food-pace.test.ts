@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { createInMemoryBudgetPeriodRepository } from "#lib/server/db/budget-period-repository.ts";
-import { buildPeriodSummary } from "#lib/server/services/period-summary/period-summary-calculator.ts";
+import { calculatePeriodSummary } from "#lib/server/services/period-summary/period-summary-calculator.ts";
 
 describe("period summary food pace", () => {
   it("shows all saved pace surplus as today's bonus instead of spreading it over remaining days", async () => {
     const repository = createInMemoryBudgetPeriodRepository();
-    await Effect.runPromise(
+    const period = await Effect.runPromise(
       repository.createPeriod({
         id: "period-bonus",
         startDate: "2026-04-01",
@@ -16,28 +16,26 @@ describe("period summary food pace", () => {
       }),
     );
 
-    const result = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-bonus", {
-        jstToday: "2026-04-06",
-        dailyTotals: [
-          {
-            date: "2026-04-01",
-            budgetPeriodId: "period-bonus",
-            totalUsedYen: 1000,
-          },
-          {
-            date: "2026-04-02",
-            budgetPeriodId: "period-bonus",
-            totalUsedYen: 1000,
-          },
-          {
-            date: "2026-04-06",
-            budgetPeriodId: "period-bonus",
-            totalUsedYen: 800,
-          },
-        ],
-      }),
-    );
+    const result = calculatePeriodSummary(period, {
+      jstToday: "2026-04-06",
+      dailyTotals: [
+        {
+          date: "2026-04-01",
+          budgetPeriodId: "period-bonus",
+          totalUsedYen: 1000,
+        },
+        {
+          date: "2026-04-02",
+          budgetPeriodId: "period-bonus",
+          totalUsedYen: 1000,
+        },
+        {
+          date: "2026-04-06",
+          budgetPeriodId: "period-bonus",
+          totalUsedYen: 800,
+        },
+      ],
+    });
 
     expect(result.foodPace).toMatchObject({
       status: "bonus",
@@ -57,7 +55,7 @@ describe("period summary food pace", () => {
 
   it("spreads only pace shortage across today and future days", async () => {
     const repository = createInMemoryBudgetPeriodRepository();
-    await Effect.runPromise(
+    const period = await Effect.runPromise(
       repository.createPeriod({
         id: "period-shortage",
         startDate: "2026-04-01",
@@ -67,28 +65,26 @@ describe("period summary food pace", () => {
       }),
     );
 
-    const result = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-shortage", {
-        jstToday: "2026-04-06",
-        dailyTotals: [
-          {
-            date: "2026-04-01",
-            budgetPeriodId: "period-shortage",
-            totalUsedYen: 5000,
-          },
-          {
-            date: "2026-04-02",
-            budgetPeriodId: "period-shortage",
-            totalUsedYen: 4500,
-          },
-          {
-            date: "2026-04-06",
-            budgetPeriodId: "period-shortage",
-            totalUsedYen: 800,
-          },
-        ],
-      }),
-    );
+    const result = calculatePeriodSummary(period, {
+      jstToday: "2026-04-06",
+      dailyTotals: [
+        {
+          date: "2026-04-01",
+          budgetPeriodId: "period-shortage",
+          totalUsedYen: 5000,
+        },
+        {
+          date: "2026-04-02",
+          budgetPeriodId: "period-shortage",
+          totalUsedYen: 4500,
+        },
+        {
+          date: "2026-04-06",
+          budgetPeriodId: "period-shortage",
+          totalUsedYen: 800,
+        },
+      ],
+    });
 
     expect(result.foodPace).toMatchObject({
       status: "adjustment",
@@ -108,7 +104,7 @@ describe("period summary food pace", () => {
 
   it("preserves shortage remainder across today and future recommendations", async () => {
     const repository = createInMemoryBudgetPeriodRepository();
-    await Effect.runPromise(
+    const period = await Effect.runPromise(
       repository.createPeriod({
         id: "period-shortage-remainder",
         startDate: "2026-04-01",
@@ -118,18 +114,16 @@ describe("period summary food pace", () => {
       }),
     );
 
-    const result = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-shortage-remainder", {
-        jstToday: "2026-04-02",
-        dailyTotals: [
-          {
-            date: "2026-04-01",
-            budgetPeriodId: "period-shortage-remainder",
-            totalUsedYen: 101,
-          },
-        ],
-      }),
-    );
+    const result = calculatePeriodSummary(period, {
+      jstToday: "2026-04-02",
+      dailyTotals: [
+        {
+          date: "2026-04-01",
+          budgetPeriodId: "period-shortage-remainder",
+          totalUsedYen: 101,
+        },
+      ],
+    });
     const futureRecommendations = result.dailyRows
       .filter((row) => row.date >= "2026-04-02")
       .map((row) => row.recommendedYen);
@@ -152,7 +146,7 @@ describe("period summary food pace", () => {
 
   it("keeps today's bonus and adjustment stable when today's spending changes", async () => {
     const repository = createInMemoryBudgetPeriodRepository();
-    await Effect.runPromise(
+    const period = await Effect.runPromise(
       repository.createPeriod({
         id: "period-stable-today",
         startDate: "2026-04-01",
@@ -162,45 +156,41 @@ describe("period summary food pace", () => {
       }),
     );
 
-    const beforeTodayInput = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-stable-today", {
-        jstToday: "2026-04-06",
-        dailyTotals: [
-          {
-            date: "2026-04-01",
-            budgetPeriodId: "period-stable-today",
-            totalUsedYen: 1000,
-          },
-          {
-            date: "2026-04-02",
-            budgetPeriodId: "period-stable-today",
-            totalUsedYen: 1000,
-          },
-        ],
-      }),
-    );
-    const afterTodayInput = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-stable-today", {
-        jstToday: "2026-04-06",
-        dailyTotals: [
-          {
-            date: "2026-04-01",
-            budgetPeriodId: "period-stable-today",
-            totalUsedYen: 1000,
-          },
-          {
-            date: "2026-04-02",
-            budgetPeriodId: "period-stable-today",
-            totalUsedYen: 1000,
-          },
-          {
-            date: "2026-04-06",
-            budgetPeriodId: "period-stable-today",
-            totalUsedYen: 800,
-          },
-        ],
-      }),
-    );
+    const beforeTodayInput = calculatePeriodSummary(period, {
+      jstToday: "2026-04-06",
+      dailyTotals: [
+        {
+          date: "2026-04-01",
+          budgetPeriodId: "period-stable-today",
+          totalUsedYen: 1000,
+        },
+        {
+          date: "2026-04-02",
+          budgetPeriodId: "period-stable-today",
+          totalUsedYen: 1000,
+        },
+      ],
+    });
+    const afterTodayInput = calculatePeriodSummary(period, {
+      jstToday: "2026-04-06",
+      dailyTotals: [
+        {
+          date: "2026-04-01",
+          budgetPeriodId: "period-stable-today",
+          totalUsedYen: 1000,
+        },
+        {
+          date: "2026-04-02",
+          budgetPeriodId: "period-stable-today",
+          totalUsedYen: 1000,
+        },
+        {
+          date: "2026-04-06",
+          budgetPeriodId: "period-stable-today",
+          totalUsedYen: 800,
+        },
+      ],
+    });
 
     expect(afterTodayInput.foodPace.todayBonusYen).toBe(
       beforeTodayInput.foodPace.todayBonusYen,
@@ -224,7 +214,7 @@ describe("period summary food pace", () => {
 
   it("reflects previous day's spending in the next day's pace calculation", async () => {
     const repository = createInMemoryBudgetPeriodRepository();
-    await Effect.runPromise(
+    const period = await Effect.runPromise(
       repository.createPeriod({
         id: "period-next-day",
         startDate: "2026-04-01",
@@ -251,12 +241,10 @@ describe("period summary food pace", () => {
         totalUsedYen: 800,
       },
     ];
-    const nextDay = await Effect.runPromise(
-      buildPeriodSummary(repository, "period-next-day", {
-        jstToday: "2026-04-07",
-        dailyTotals,
-      }),
-    );
+    const nextDay = calculatePeriodSummary(period, {
+      jstToday: "2026-04-07",
+      dailyTotals,
+    });
 
     expect(nextDay.foodPace.todayBonusYen).toBe(6200);
     expect(nextDay.foodPace.todayRemainingYen).toBe(7700);

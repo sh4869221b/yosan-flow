@@ -4,14 +4,6 @@ import {
   toDateValue,
 } from "#lib/utc-date.ts";
 
-export type DailyRow = {
-  date: string;
-  label: "today" | "planned";
-  usedYen: number;
-  isRecorded: boolean;
-  recommendedYen: number;
-};
-
 export type CalendarMonth = {
   key: string;
   label: string;

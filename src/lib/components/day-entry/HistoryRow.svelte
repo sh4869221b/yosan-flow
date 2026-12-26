@@ -167,15 +167,6 @@
     deleting = false;
   }
 
-  function handleDeleteKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape" || isDeletePending) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    void handleCancelDelete();
-  }
-
   async function handleCancelEdit(): Promise<void> {
     inputError = null;
     saveError = null;
@@ -270,13 +261,11 @@
     }
   }
 
-  function handleEditKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape" || isPending) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    void handleCancelEdit();
+  export function cancelInlineAction(): boolean {
+    if (isPending || isDeletePending) return false;
+    if (isEditing) void handleCancelEdit();
+    else void handleCancelDelete();
+    return true;
   }
 </script>
 
@@ -293,7 +282,6 @@
         type="button"
         onclick={handleCancelDelete}
         aria-disabled={isDeletePending}
-        onkeydown={handleDeleteKeydown}
       >
         取消
       </Button>
@@ -302,7 +290,6 @@
         type="button"
         onclick={() => void handleConfirmDelete()}
         aria-disabled={isDeletePending}
-        onkeydown={handleDeleteKeydown}
       >
         {isDeletePending ? "削除中..." : "削除を確定"}
       </Button>
@@ -333,7 +320,6 @@
         disabled={isPending}
         oninput={() => (saveError = null)}
         onfocus={(event) => captureEditFocus("amount", event.currentTarget)}
-        onkeydown={handleEditKeydown}
       />
     </div>
     {#if inputError}
@@ -355,7 +341,6 @@
         disabled={isPending}
         oninput={() => (saveError = null)}
         onfocus={(event) => captureEditFocus("memo", event.currentTarget)}
-        onkeydown={handleEditKeydown}
       />
     </div>
     <div class="edit-actions">
@@ -364,7 +349,6 @@
         type="submit"
         disabled={saveUnavailable}
         onfocus={(event) => captureEditFocus("save", event.currentTarget)}
-        onkeydown={handleEditKeydown}
       >
         <Save size={16} strokeWidth={2.4} aria-hidden="true" />
         {isPending ? "保存中..." : "保存"}
@@ -374,7 +358,6 @@
         type="button"
         onclick={handleCancelEdit}
         disabled={isPending}
-        onkeydown={handleEditKeydown}
       >
         <X size={16} strokeWidth={2.4} aria-hidden="true" />
         キャンセル
