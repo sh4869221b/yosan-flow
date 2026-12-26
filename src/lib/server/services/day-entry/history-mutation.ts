@@ -17,7 +17,7 @@ import type {
 import type { HistoryReplayResult } from "#lib/server/services/day-entry-service.ts";
 import { replayDailyHistories } from "./replay";
 import { validatePeriodDateEffect } from "./preparation";
-import { HistoryNotFoundError, PeriodNotFoundError } from "./errors";
+import { HistoryNotFoundError } from "./errors";
 
 type HistoryMutationCommandLike = {
   periodId: string;
@@ -44,18 +44,11 @@ export function replayHistoryMutationEffect(
 ): Effect.Effect<HistoryReplayResult, Error> {
   return input.databaseClient.transaction((tx) =>
     Effect.gen(function* () {
-      const period = yield* input.budgetPeriodRepository.findById(
+      const period = yield* validatePeriodDateEffect(
+        input.budgetPeriodRepository,
         input.command.periodId,
+        input.command.date,
       );
-      if (!period) {
-        return yield* Effect.fail(
-          new PeriodNotFoundError(input.command.periodId),
-        );
-      }
-      yield* validatePeriodDateEffect({
-        date: input.command.date,
-        period,
-      });
 
       const target = yield* input.dailyHistoryRepository.findHistoryById(tx, {
         budgetPeriodId: period.id,

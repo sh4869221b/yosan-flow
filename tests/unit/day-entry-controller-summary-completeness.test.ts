@@ -1,9 +1,9 @@
-import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => {
@@ -27,12 +27,7 @@ it("applies an off-screen successful body after returning to its period", async 
     getDayEntryEpoch: () => "d".repeat(32),
     getSelectedPeriodId: () => selectedPeriodId,
     getSummary: () => summary,
-    historyController: {
-      getMutationSequence: () => 0,
-      loadHistory: vi.fn(),
-      loadHistoryEffect: () => Effect.void,
-      resetHistories: vi.fn(),
-    },
+    historyController: createHistoryStub(),
     setSummary: (nextSummary) => {
       summary = nextSummary;
     },
@@ -81,12 +76,7 @@ it("does not replace a newer current summary with an off-screen candidate", asyn
     getDayEntryEpoch: () => "d".repeat(32),
     getSelectedPeriodId: () => selectedPeriodId,
     getSummary: () => summary,
-    historyController: {
-      getMutationSequence: () => 0,
-      loadHistory: vi.fn(),
-      loadHistoryEffect: () => Effect.void,
-      resetHistories: vi.fn(),
-    },
+    historyController: createHistoryStub(),
     setSummary: (nextSummary) => {
       summary = nextSummary;
     },

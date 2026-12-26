@@ -16,8 +16,6 @@ export type D1DayEntryHistoryWriteInput = {
   budgetPeriodId: string;
   operationType: D1DayEntryWriteMode;
   inputYen: number;
-  beforeTotalYen: number;
-  afterTotalYen: number;
   memo: string | null;
   createdAt: string;
 };

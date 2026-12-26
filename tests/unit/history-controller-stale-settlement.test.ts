@@ -37,7 +37,7 @@ it("keeps current state when a stale history body cannot be reconciled", async (
     revision,
   );
 
-  controller.updateHistory({
+  const mutation = controller.updateHistory({
     historyId: "history-1",
     inputYen: 500,
     memo: "stale",
@@ -51,13 +51,14 @@ it("keeps current state when a stale history body cannot be reconciled", async (
     jsonResponse({ summary: staleSummary, histories: staleHistories }),
   );
 
-  await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+  await mutation;
+  expect(controller.historyMutatingId).toBeNull();
   expect(summary).toEqual(currentSummary);
   expect(controller.histories).toEqual(currentHistories);
   expect(controller.historyError).toBe("再取得に失敗しました。");
 });
 
-it("exposes a mutation indicator only for its owning period and date", async () => {
+it("exposes a mutation indicator only for its owning period", async () => {
   const mutationResponse = Promise.withResolvers<Response>();
   vi.stubGlobal(
     "fetch",
@@ -73,7 +74,7 @@ it("exposes a mutation indicator only for its owning period and date", async () 
     setSummary: vi.fn(),
   });
 
-  controller.updateHistory({
+  const mutation = controller.updateHistory({
     historyId: "history-1",
     inputYen: 500,
     memo: "pending",
@@ -93,7 +94,8 @@ it("exposes a mutation indicator only for its owning period and date", async () 
   mutationResponse.resolve(
     jsonResponse({ summary: createSummary(500), histories: [] }),
   );
-  await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+  await mutation;
+  expect(controller.historyMutatingId).toBeNull();
 });
 
 it("keeps an active history mutation authoritative when another date is opened", async () => {
@@ -116,7 +118,7 @@ it("keeps an active history mutation authoritative when another date is opened",
     },
   });
 
-  controller.updateHistory({
+  const mutation = controller.updateHistory({
     historyId: "history-1",
     inputYen: 500,
     memo: "first",
@@ -124,7 +126,7 @@ it("keeps an active history mutation authoritative when another date is opened",
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
   date = "2026-07-13";
-  controller.updateHistory({
+  const secondMutation = controller.updateHistory({
     historyId: "history-2",
     inputYen: 100,
     memo: "second",
@@ -135,8 +137,10 @@ it("keeps an active history mutation authoritative when another date is opened",
   firstMutationResponse.resolve(
     jsonResponse({ summary: appliedSummary, histories: [] }),
   );
-  await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+  await mutation;
+  expect(controller.historyMutatingId).toBeNull();
 
+  await secondMutation;
   expect(fetchMock).toHaveBeenCalledOnce();
   expect(summary).toEqual(appliedSummary);
 });
@@ -173,7 +177,7 @@ it("does not clear another period error when a queued mutation starts", async ()
     revision,
   );
 
-  controller.updateHistory({
+  const mutation = controller.updateHistory({
     historyId: "history-1",
     inputYen: 500,
     memo: "queued",
@@ -188,6 +192,7 @@ it("does not clear another period error when a queued mutation starts", async ()
   expect(controller.historyError).toBe("履歴の取得に失敗しました。");
 
   queuedMutationResponse.resolve(jsonResponse({ error: {} }, 503));
-  await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+  await mutation;
+  expect(controller.historyMutatingId).toBeNull();
   expect(controller.historyError).toBe("履歴の取得に失敗しました。");
 });

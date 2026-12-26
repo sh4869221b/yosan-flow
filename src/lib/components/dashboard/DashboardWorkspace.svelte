@@ -73,13 +73,6 @@
     );
   }
 
-  function restoreSelectedPeriod(): void {
-    const select = document.querySelector('[data-testid="period-select"]');
-    if (select instanceof HTMLSelectElement && controller.selectedPeriodId) {
-      select.value = controller.selectedPeriodId;
-    }
-  }
-
   function selectPeriod(payload: { readonly periodId: string }): void {
     createFocusIntent = null;
     requestedPeriodId = payload.periodId;
@@ -145,7 +138,6 @@
     if (!focusIntent || controller.summaryLoading) return;
 
     if (controller.summaryError) {
-      if (focusIntent === "selection") restoreSelectedPeriod();
       focusTarget(
         focusIntent === "retry"
           ? "#page-error-heading"
@@ -359,7 +351,6 @@
       summary={controller.summary}
       periods={controller.periods}
       selectedPeriodId={controller.selectedPeriodId}
-      saving={controller.periodInteractionDisabled}
       interactionDisabled={controller.periodInteractionDisabled}
       loading={controller.summaryLoading}
       {selectPeriod}

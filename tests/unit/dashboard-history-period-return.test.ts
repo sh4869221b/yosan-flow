@@ -1,13 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createDashboardPageController } from "#lib/dashboard/page-controller.svelte.ts";
-import type {
-  PeriodOption,
-  PeriodSummary,
-} from "#lib/dashboard/controller-types.ts";
-import type { HistoryItem } from "#lib/dashboard/types.ts";
+import type { PeriodOption } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistory,
+  forPeriod,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,23 +26,6 @@ const periodB: PeriodOption = {
   id: "period-b",
   status: "closed",
 };
-
-function forPeriod(summary: PeriodSummary, periodId: string): PeriodSummary {
-  return { ...summary, periodId };
-}
-
-function createHistory(id: string, inputYen: number): HistoryItem {
-  return {
-    id,
-    date,
-    operationType: "add",
-    inputYen,
-    beforeTotalYen: 0,
-    afterTotalYen: inputYen,
-    memo: id,
-    createdAt: "2026-07-12T00:00:00.000Z",
-  };
-}
 
 it.each(["PATCH", "DELETE"] as const)(
   "keeps a retained %s body after returning to its period and publishing its summary",
@@ -98,15 +79,14 @@ it.each(["PATCH", "DELETE"] as const)(
     await vi.waitFor(() =>
       expect(controller.histories).toEqual(initialHistories),
     );
-    if (method === "PATCH") {
-      controller.updateHistory({
-        historyId: initialHistory.id,
-        inputYen: 750,
-        memo: "updated",
-      });
-    } else {
-      controller.deleteHistory({ historyId: initialHistory.id });
-    }
+    const mutation =
+      method === "PATCH"
+        ? controller.updateHistory({
+            historyId: initialHistory.id,
+            inputYen: 750,
+            memo: "updated",
+          })
+        : controller.deleteHistory({ historyId: initialHistory.id });
     await vi.waitFor(() =>
       expect(controller.historyMutatingId).toBe("history-1"),
     );
@@ -121,7 +101,8 @@ it.each(["PATCH", "DELETE"] as const)(
         histories: committedHistories,
       }),
     );
-    await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+    await mutation;
+    expect(controller.historyMutatingId).toBeNull();
     controller.handleSelectPeriod({ periodId: periodA.id });
     await vi.waitFor(() =>
       expect(controller.selectedPeriodId).toBe(periodA.id),

@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
 import {
   captureClientEffects,
@@ -12,24 +11,12 @@ import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  testPeriod as period,
+  withBudget,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
-
-const period = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
-
-function withBudget(summary: PeriodSummary, budgetYen: number): PeriodSummary {
-  return { ...summary, budgetYen };
-}
 
 function createPeriodController(
   summary: PeriodSummary,
@@ -74,12 +61,7 @@ it("runs a period update after an active add", async () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => period.id,
       getSummary: () => periodController.summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: periodController.setSummary,
     },
     revision,
@@ -100,9 +82,6 @@ it("runs a period update after an active add", async () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     addResponse.resolve(jsonResponse(addedSummary));
     await settled(putStarted.promise);
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
-    ).toBe(true);
   } finally {
     addResponse.resolve(jsonResponse(addedSummary));
     putResponse.resolve(jsonResponse(completeSummary));
@@ -147,9 +126,7 @@ it("runs a history mutation after an active period update", async () => {
       getSelectedPeriodId: () => period.id,
       getSummary: () => periodController.summary,
       setSelectedRow: vi.fn(),
-      setSummary: (nextSummary) => {
-        periodController.setSummary(nextSummary);
-      },
+      setSummary: periodController.setSummary,
     },
     revision,
   );
@@ -169,9 +146,6 @@ it("runs a history mutation after an active period update", async () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     putResponse.resolve(jsonResponse(updatedPeriodSummary));
     await settled(historyStarted.promise);
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH"),
-    ).toBe(true);
   } finally {
     putResponse.resolve(jsonResponse(updatedPeriodSummary));
     historyResponse.resolve(

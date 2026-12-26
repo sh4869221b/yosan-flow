@@ -1,9 +1,9 @@
-import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -18,12 +18,7 @@ function setup() {
     getDayEntryEpoch: () => "d".repeat(32),
     getSelectedPeriodId: () => periodId,
     getSummary: () => summary,
-    historyController: {
-      getMutationSequence: () => 0,
-      loadHistory: vi.fn(),
-      loadHistoryEffect: () => Effect.void,
-      resetHistories: vi.fn(),
-    },
+    historyController: createHistoryStub(),
     setSummary: (next) => {
       summary = next;
     },

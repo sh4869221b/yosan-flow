@@ -9,7 +9,6 @@ type PeriodUpdateConfirmationOwnership = {
   readonly previousId: string;
   readonly nextId: string;
   readonly requestSequence: number;
-  readonly selectedPeriodId: string;
   readonly previousRevision: number;
   readonly nextRevision: number;
 };
@@ -49,8 +48,7 @@ export function createPeriodUpdateConfirmationState(
     const { ownership } = candidate;
     return (
       pending?.ownership.requestSequence === ownership.requestSequence &&
-      dependencies.getSelectedPeriodId() === ownership.selectedPeriodId &&
-      ownership.selectedPeriodId === ownership.editedPeriodId &&
+      dependencies.getSelectedPeriodId() === ownership.editedPeriodId &&
       dependencies.summaryRevision.get(ownership.previousId) ===
         ownership.previousRevision &&
       dependencies.summaryRevision.get(ownership.nextId) ===

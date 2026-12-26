@@ -51,7 +51,7 @@ function parsePublicPeriod(body: unknown, periodId: string): PublicPeriod {
   };
 }
 
-export async function readPeriod(
+async function readPeriod(
   request: APIRequestContext,
   periodId: string,
 ): Promise<PublicPeriod> {
@@ -174,7 +174,10 @@ export async function assertExactDialog(page: Page): Promise<void> {
   );
 }
 
-export async function assertUnchangedPair(request: APIRequestContext): Promise<{
+export async function assertUnchangedPair(
+  request: APIRequestContext,
+  successorBudgetYen: number = successor.budgetYen,
+): Promise<{
   readonly target: PublicPeriod;
   readonly successor: PublicPeriod;
 }> {
@@ -185,7 +188,7 @@ export async function assertUnchangedPair(request: APIRequestContext): Promise<{
     periodId: successor.periodId,
     startDate: successor.startDate,
     endDate: successor.endDate,
-    budgetYen: successor.budgetYen,
+    budgetYen: successorBudgetYen,
   });
   return { target: targetState, successor: successorState };
 }

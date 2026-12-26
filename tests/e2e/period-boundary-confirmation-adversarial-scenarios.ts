@@ -1,3 +1,4 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import { expect, test } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import {
@@ -14,7 +15,7 @@ import {
   assertSelectedBoundary,
   gotoTarget,
   proposeBoundaryChange,
-  readPeriod,
+  assertUnchangedPair,
   seedBoundaryPair,
   successor,
   target,
@@ -61,44 +62,31 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       .getByRole("alertdialog")
       .getByRole("button", { name: "キャンセル" })
       .click();
-    const targetState = await readPeriod(request, target.periodId);
-    const successorState = await readPeriod(request, successor.periodId);
-    expect(targetState).toMatchObject(target);
-    expect(successorState).toMatchObject({
-      periodId: successor.periodId,
-      startDate: successor.startDate,
-      endDate: successor.endDate,
-      budgetYen: 91_000,
-    });
+    const stalePair = await assertUnchangedPair(request, 91_000);
     await writeFile(
       testInfo.outputPath("stale-api.json"),
-      `${JSON.stringify({ target: targetState, successor: successorState }, null, 2)}\n`,
+      `${JSON.stringify(stalePair, null, 2)}\n`,
     );
   });
 
-  for (const scenario of [
-    {
-      name: "start-only",
-      range: { startDate: "2026-06-22", endDate: target.endDate },
-      status: 200,
-    },
-  ] as const) {
-    test(`keeps ${scenario.name} off the confirmation dialog`, async ({
+  test("keeps start-only off the confirmation dialog", async ({
+    page,
+    request,
+  }) => {
+    await seedBoundaryPair(request);
+    await gotoTarget(page);
+    const responsePromise = waitForResponse(
       page,
-      request,
-    }) => {
-      await seedBoundaryPair(request);
-      await gotoTarget(page);
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === "PUT" &&
-          response.url().endsWith(`/api/periods/${target.periodId}`),
-      );
-      await applyRange(page, scenario.range);
-      expect((await responsePromise).status()).toBe(scenario.status);
-      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      `${getBaseUrl()}/api/periods/${target.periodId}`,
+      "PUT",
+    );
+    await applyRange(page, {
+      startDate: "2026-06-22",
+      endDate: target.endDate,
     });
-  }
+    expect((await responsePromise).status()).toBe(200);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
 
   test("shortens an unlinked adjacent period without moving its neighbor", async ({
     page,
@@ -112,10 +100,10 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       budgetYen: successor.budgetYen,
     });
     await gotoTarget(page);
-    const response = page.waitForResponse(
-      (response) =>
-        response.request().method() === "PUT" &&
-        response.url() === `${getBaseUrl()}/api/periods/${target.periodId}`,
+    const response = waitForResponse(
+      page,
+      `${getBaseUrl()}/api/periods/${target.periodId}`,
+      "PUT",
     );
     await applyRange(page, { endDate: "2026-07-19" });
     expect((await response).status()).toBe(200);
@@ -232,10 +220,10 @@ test("rejects a stale previous period while editing the next period", async ({
       })
     ).status,
   ).toBe(200);
-  const response = page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      response.url() === `${getBaseUrl()}/api/periods/${successor.periodId}`,
+  const response = waitForResponse(
+    page,
+    `${getBaseUrl()}/api/periods/${successor.periodId}`,
+    "PUT",
   );
   await page
     .getByRole("alertdialog")

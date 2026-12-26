@@ -53,8 +53,8 @@ export function createInMemoryApiServices(
   const budgetPeriodRepository = createInMemoryBudgetPeriodRepository([], {
     listOwnedEntryDates: () => {
       const state = databaseClient.dumpState();
-      const totalDates: Record<string, string[]> = {};
-      const historyDates: Record<string, string[]> = {};
+      const totalDates = Object.create(null) as Record<string, string[]>;
+      const historyDates = Object.create(null) as Record<string, string[]>;
       for (const total of state.dailyTotals.values()) {
         (totalDates[total.budgetPeriodId] ??= []).push(total.date);
       }

@@ -165,6 +165,22 @@ it("passes filters literally, supports a full local suite and excludes cloud/app
   );
   expect(f.run([]).status).toBe(0);
 });
+it("reports a failed cleanup even after a successful container run", () => {
+  const f = fixture();
+  const rm = join(f.cwd, "bin/rm");
+  writeFileSync(
+    rm,
+    '#!/bin/sh\nif [ -f docker-args.json ]; then exit 1; fi\nexec /bin/rm "$@"\n',
+  );
+  chmodSync(rm, 0o755);
+  expect(f.run([]).status).toBe(1);
+  expect(
+    JSON.parse(
+      readFileSync(join(f.cwd, ".tmp-container-e2e/total-timing.json"), "utf8"),
+    ).status,
+  ).toBe(1);
+});
+
 it("rejects local env before invoking Docker without leaking its value", () => {
   const f = fixture();
   writeFileSync(join(f.cwd, ".dev.vars"), "private-value-never-log");

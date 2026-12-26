@@ -6,39 +6,25 @@ import type { PeriodAwareD1FakeState } from "./table-state";
 import type { BudgetPeriodRow } from "./types";
 import { applyLinkedBoundaryMutation } from "./linked-boundary-sql";
 
-function assertKnownBudgetPeriodQuery(sql: string): void {
-  const normalizedSql = sql.toLowerCase();
-  const known =
-    normalizedSql.includes('where "budget_periods"."predecessor_period_id"') ||
-    normalizedSql.includes('"budget_periods"."id" <> ?') ||
-    normalizedSql.includes('"budget_periods"."id" = ?') ||
-    (normalizedSql.includes('"budget_periods"."start_date" <= ?') &&
-      normalizedSql.includes('"budget_periods"."end_date" >= ?')) ||
-    !normalizedSql.includes("where");
-
-  if (!known) {
-    throw new Error(`Unhandled budget period query in D1 fake: ${sql}`);
-  }
-}
-
 export function queryBudgetPeriods(
   sql: string,
   args: unknown[],
   state: PeriodAwareD1FakeState,
 ): BudgetPeriodRow[] {
-  const normalizedSql = sql.toLowerCase();
-  if (!normalizedSql.includes("budget_periods")) {
-    return [];
-  }
-
-  assertKnownBudgetPeriodQuery(sql);
+  const suffix = sql
+    .toLowerCase()
+    .replace(/^select .+? from "budget_periods"/, "");
   const rows = [...state.periods.values()];
+  const overlap =
+    '"budget_periods"."start_date" <= ? and "budget_periods"."end_date" >= ?';
   if (
-    normalizedSql.includes('where "budget_periods"."predecessor_period_id"')
+    suffix === ' where "budget_periods"."predecessor_period_id" = ?' ||
+    suffix ===
+      ' where "budget_periods"."predecessor_period_id" = ? order by "budget_periods"."start_date" asc'
   ) {
     return rows.filter((row) => row.predecessor_period_id === String(args[0]));
   }
-  if (normalizedSql.includes('"budget_periods"."id" <> ?')) {
+  if (suffix === ` where ("budget_periods"."id" <> ? and ${overlap}) limit ?`) {
     return rows.filter(
       (row) =>
         row.id !== String(args[0]) &&
@@ -46,13 +32,14 @@ export function queryBudgetPeriods(
         row.end_date >= String(args[2]),
     );
   }
-  if (normalizedSql.includes('"budget_periods"."id" = ?')) {
+  if (suffix === ' where "budget_periods"."id" = ? limit ?') {
     const row = state.periods.get(String(args[0]));
     return row ? [row] : [];
   }
   if (
-    normalizedSql.includes('"budget_periods"."start_date" <= ?') &&
-    normalizedSql.includes('"budget_periods"."end_date" >= ?')
+    suffix === ` where (${overlap}) limit ?` ||
+    suffix ===
+      ` where (${overlap}) order by "budget_periods"."start_date" asc limit ?`
   ) {
     const endDate = String(args[0]);
     const startDate = String(args[1]);
@@ -60,10 +47,15 @@ export function queryBudgetPeriods(
       (row) => row.start_date <= endDate && row.end_date >= startDate,
     );
   }
-
-  return rows.sort((left, right) =>
-    left.start_date.localeCompare(right.start_date),
-  );
+  if (
+    suffix === "" ||
+    suffix === ' order by "budget_periods"."start_date" asc'
+  ) {
+    return rows.sort((left, right) =>
+      left.start_date.localeCompare(right.start_date),
+    );
+  }
+  throw new Error(`Unhandled budget period query in D1 fake: ${sql}`);
 }
 
 function permitsOrdinaryWrite(
@@ -113,7 +105,8 @@ function applyBudgetPeriodInsert(
   state: PeriodAwareD1FakeState,
 ): BudgetPeriodRow[] | null {
   if (
-    normalizedSql.includes('insert into "budget_periods"') &&
+    normalizedSql.startsWith('insert into "budget_periods"') &&
+    normalizedSql.includes('"overlapping_period"') &&
     args.length >= 8
   ) {
     const row: BudgetPeriodRow = {
@@ -126,10 +119,7 @@ function applyBudgetPeriodInsert(
       created_at: String(args[6]),
       updated_at: String(args[7]),
     };
-    if (
-      normalizedSql.includes('"overlapping_period"') &&
-      (state.periods.has(row.id) || !permitsOrdinaryWrite(row, state, false))
-    )
+    if (state.periods.has(row.id) || !permitsOrdinaryWrite(row, state, false))
       return [];
     state.periods.set(row.id, row);
     return [row];
@@ -142,7 +132,15 @@ function applyBudgetPeriodUpdate(
   args: unknown[],
   state: PeriodAwareD1FakeState,
 ): BudgetPeriodRow[] | null {
-  if (!normalizedSql.startsWith('update "budget_periods"')) return null;
+  const budgetOnlyUpdate =
+    /^update "budget_periods" set "budget_yen" = \?, "updated_at" = \? where "budget_periods"\."id" = \?(?: returning .+)?$/.test(
+      normalizedSql,
+    ) && args.length === 3;
+  const guardedUpdate =
+    normalizedSql.startsWith(
+      'update "budget_periods" set "start_date" = ?, "end_date" = ?, "budget_yen" = ?, "updated_at" = ? where ("budget_periods"."id" = ? and ',
+    ) && normalizedSql.includes('"overlapping_period"');
+  if (!budgetOnlyUpdate && !guardedUpdate) return null;
   const assignments = [
     ...normalizedSql
       .split(" where ")[0]
@@ -171,9 +169,6 @@ export function applyBudgetPeriodMutation(
   linkedBoundaryChangesOverride?: number,
 ): BudgetPeriodRow[] {
   const normalizedSql = sql.toLowerCase();
-  if (!normalizedSql.includes("budget_periods")) {
-    return [];
-  }
   const linkedBoundaryChanges = applyLinkedBoundaryMutation(
     sql,
     args,
@@ -187,12 +182,5 @@ export function applyBudgetPeriodMutation(
   if (inserted !== null) return inserted;
   const updated = applyBudgetPeriodUpdate(normalizedSql, args, state);
   if (updated !== null) return updated;
-  if (
-    normalizedSql.includes('insert into "budget_periods"') ||
-    normalizedSql.includes('update "budget_periods"') ||
-    normalizedSql.includes('delete from "budget_periods"')
-  ) {
-    throw new Error(`Unhandled budget period mutation in D1 fake: ${sql}`);
-  }
-  return [];
+  throw new Error(`Unhandled budget period mutation in D1 fake: ${sql}`);
 }

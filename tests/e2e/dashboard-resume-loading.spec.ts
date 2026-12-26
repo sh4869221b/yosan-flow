@@ -1,3 +1,4 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import { expect, test } from "@playwright/test";
 import {
   configureDashboardDayEntryE2E,
@@ -49,10 +50,10 @@ for (const failList of [false, true]) {
       await resumeDashboard(page);
       // The page defers resume until the foreground selection settles.
       await expect(select).toBeDisabled();
-      const resumed = page.waitForResponse(
-        (response) =>
-          response.request().method() === "GET" &&
-          response.url() === `${getBaseUrl()}/api/periods`,
+      const resumed = waitForResponse(
+        page,
+        `${getBaseUrl()}/api/periods`,
+        "GET",
       );
       oldRead.release();
       await oldRead.finished;

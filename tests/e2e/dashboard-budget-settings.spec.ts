@@ -17,6 +17,7 @@ import {
   getCurrentJstDate,
   resetTestData,
   waitForDashboardReady,
+  expectNoHorizontalOverflow,
 } from "./dashboard-shared";
 
 test.describe.configure({ timeout: 120_000 });
@@ -195,8 +196,15 @@ test("shows save error and keeps input on failed period update", async ({
     await expect(page.locator("#dashboard-heading")).not.toBeFocused();
     await expect(page.locator("#selected-period-heading")).not.toBeFocused();
 
+    const input = page.getByLabel("期間予算 (円)");
+    await expect(input).toBeDisabled();
     reconcileBarrier.resolve();
-    await expect(page.getByLabel("期間予算 (円)")).toHaveValue("130000");
+    await expect(input).toBeEnabled();
+    await expect(input).toHaveValue("130000");
+    await expect(budgetSettings.getByRole("alert")).toBeVisible();
+    await expect(page.getByTestId("budget-value")).toContainText("120,000");
+    await expect(page.locator("#dashboard-heading")).not.toBeFocused();
+    await expect(page.locator("#selected-period-heading")).not.toBeFocused();
   } finally {
     reconcileBarrier.resolve();
     await page.unrouteAll({ behavior: "wait" });
@@ -301,7 +309,9 @@ test("shows accepted budget separately from refresh failure", async ({
       await route.fulfill({
         status: 500,
         contentType: "application/json",
-        body: JSON.stringify({ error: { message: "再取得に失敗しました。" } }),
+        body: JSON.stringify({
+          error: { message: "集計データを読み込めませんでした。" },
+        }),
       });
     } else await route.continue();
   });
@@ -313,7 +323,7 @@ test("shows accepted budget separately from refresh failure", async ({
     "予算の保存は完了していますが、最新情報の再取得に失敗しました。",
   );
   await expect(region.getByRole("alert")).toContainText(
-    "再取得に失敗しました。",
+    "集計データを読み込めませんでした。",
   );
   await expect(region.getByText("150,000 円", { exact: true })).toBeVisible();
   await expect(input).toHaveValue("150000");
@@ -586,11 +596,7 @@ for (const viewport of [
           : "budget-settings-mobile.png",
       ),
     });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoHorizontalOverflow(page);
     await input.fill("130000");
     await heading.focus();
     await page.keyboard.press("Tab");

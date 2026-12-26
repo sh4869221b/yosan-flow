@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { assertE2EEnvironmentFiles } from "./e2e-container-config.ts";
 
 const manifestPath = ".tmp-e2e-build.json";
 const timingPath = ".tmp-e2e-timing.json";
@@ -57,16 +58,7 @@ function identity() {
     "",
     "Prebuilt E2E requires a clean checkout without untracked inputs",
   );
-  const localEnvironmentFiles = readdirSync(".").filter(
-    (name) =>
-      /^(\.env(?:\.|$)|\.dev\.vars(?:\.|$))/.test(name) &&
-      !name.endsWith(".example"),
-  );
-  assert.deepEqual(
-    localEnvironmentFiles,
-    [],
-    "Prebuilt E2E does not accept local environment files",
-  );
+  assertE2EEnvironmentFiles(readdirSync("."));
   const environment = Object.fromEntries(
     Object.entries({ ...process.env, ...e2eEnvironment() })
       .filter(

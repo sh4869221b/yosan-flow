@@ -45,10 +45,7 @@ export function mapDateRange<T>(
     const monthPrefix = iso.slice(0, iso.indexOf("T") - 2);
     const nextMonthTime = cursor.setUTCMonth(cursor.getUTCMonth() + 1, 1);
     const daysToNextMonth = (nextMonthTime - time) / MILLISECONDS_PER_DAY;
-    // The month after the maximum representable Date is outside Date's range.
-    const stop = Number.isNaN(daysToNextMonth)
-      ? range.length
-      : Math.min(index + daysToNextMonth, range.length);
+    const stop = Math.min(index + daysToNextMonth, range.length);
     for (let day = firstDay; index < stop; day += 1, index += 1) {
       const date = (monthPrefix + dayOfMonthLabels[day - 1]).slice(0, 10);
       rows[index] = mapDay(date, index);

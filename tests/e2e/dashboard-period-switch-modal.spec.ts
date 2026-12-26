@@ -1,3 +1,4 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import { expect, test } from "@playwright/test";
 import {
   configureDashboardDayEntryE2E,
@@ -15,7 +16,7 @@ const viewports = [
 ] as const;
 
 for (const viewport of viewports) {
-  test(`closes the ${viewport.name} day-entry modal after switching periods`, async ({
+  test(`closes the ${viewport.name} day-entry modal before switching periods`, async ({
     page,
     request,
   }) => {
@@ -53,11 +54,7 @@ for (const viewport of viewports) {
     await expect(modal).toBeHidden();
     await expect(origin).toBeFocused();
 
-    const summaryResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === "GET" &&
-        response.url() === nextPeriodSummaryUrl,
-    );
+    const summaryResponse = waitForResponse(page, nextPeriodSummaryUrl, "GET");
     await page.getByTestId("period-select").selectOption(nextPeriodId);
     expect((await summaryResponse).ok()).toBe(true);
 

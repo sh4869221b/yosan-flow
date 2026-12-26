@@ -37,13 +37,12 @@ import {
 } from "#lib/server/domain/budget-period.ts";
 
 type Database = ReturnType<typeof createDrizzleD1Database>;
-type PeriodValues = UpdateBudgetPeriodInput;
 type EntryTable = typeof daily_totals | typeof daily_operation_histories_v2;
 
 function outsideEntries(
   database: Database,
   table: EntryTable,
-  input: PeriodValues,
+  input: UpdateBudgetPeriodInput,
 ) {
   return database
     .select()
@@ -58,7 +57,7 @@ function outsideEntries(
 // requests changing periods or inserting daily entries before this statement.
 function validRelations(
   database: Database,
-  input: PeriodValues,
+  input: UpdateBudgetPeriodInput,
   predecessorId: string | SQLWrapper | null,
 ) {
   const overlapping = alias(budget_periods, "overlapping_period");

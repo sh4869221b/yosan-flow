@@ -23,7 +23,7 @@ test("supports add and history row edit in day modal, and keeps values after rel
   });
   await modal.getByLabel("追加する支出額 (円)").fill("2000");
   const longMemo =
-    "週末用のまとめ買いメモです。野菜、肉、魚、調味料、冷凍食品、飲み物、朝食用の食材まで含めて、100文字を超える内容でも保存できることを確認します。";
+    "週末用のまとめ買いメモです。野菜、肉、魚、調味料、冷凍食品、飲み物、朝食用の食材まで含めて、100文字を超える内容でも保存できることを確認します。翌週の献立に必要な食材は別の袋にまとめ、冷凍品は帰宅後すぐに収納しました。";
   await modal.getByLabel("メモ").fill(longMemo);
   await expect(modal.getByText("追加後の日計")).toBeVisible();
   await expect(modal.getByText("2,000 円", { exact: true })).toBeVisible();

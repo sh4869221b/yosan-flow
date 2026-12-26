@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { toDailyHistoryRecordFromInput } from "#lib/server/db/daily-history-mapper.ts";
 import type {
   DailyHistoryRecord,
   DailyHistoryRepository,
@@ -57,7 +56,7 @@ export function createDailyHistoryRepository(): DailyHistoryRepository {
     insertHistory(tx, input) {
       return Effect.try({
         try: () => {
-          const history = toDailyHistoryRecordFromInput(input);
+          const history = { ...input };
           tx.state.dailyOperationHistories.push(history);
           return { ...history };
         },

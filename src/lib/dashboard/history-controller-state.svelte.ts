@@ -39,9 +39,6 @@ export function createHistoryControllerState(
   let historyRequestSequence = 0;
   let historySessionGeneration = 0;
   let activeHistoryRequest: { periodId: string; date: string } | null = null;
-  // Imperative request-order bookkeeping, never rendered or observed by a rune.
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Reactive subscriptions would couple race guards to UI effects.
-  const mutationSequences = new Map<string, number>();
   const retainedHistories = createRetainedHistoryStore();
 
   function ownsHistoryRequest(
@@ -149,11 +146,6 @@ export function createHistoryControllerState(
     }
   }
 
-  function invalidateHistoryLoads(periodId: string, date: string): void {
-    mutationSequences.set(periodId, (mutationSequences.get(periodId) ?? 0) + 1);
-    cancelHistoryLoad(periodId, date);
-  }
-
   const historyMutations = createHistoryMutationLifecycle({
     applyHistories: (body) => {
       histories = body.histories;
@@ -166,7 +158,7 @@ export function createHistoryControllerState(
     getSelectedDate: dependencies.getSelectedDate,
     getSelectedPeriodId: dependencies.getSelectedPeriodId,
     getSummary: () => dependencies.getSummary?.() ?? null,
-    invalidateHistoryLoads,
+    invalidateHistoryLoads: cancelHistoryLoad,
     loadHistoryEffect: loadHistoryResultEffect,
     retainHistories: retainedHistories.retain,
     setError: (error) => (historyError = error),
@@ -186,9 +178,7 @@ export function createHistoryControllerState(
         ),
       summaryRevision,
     }),
-    getMutationSequence(periodId: string): number {
-      return mutationSequences.get(periodId) ?? 0;
-    },
+    getMutationSequence: historyMutations.getSequence,
     get historyLoading() {
       return historyLoading;
     },

@@ -1,10 +1,10 @@
-import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => {
@@ -39,12 +39,7 @@ it("starts a new add generation after a cross-kind mutation", async () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },

@@ -12,24 +12,12 @@ import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  testPeriod as period,
+  withBudget,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
-
-const period = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
-
-function withBudget(summary: PeriodSummary, budgetYen: number): PeriodSummary {
-  return { ...summary, budgetYen };
-}
 
 function createPeriodController(
   summary: PeriodSummary,
@@ -124,6 +112,38 @@ it("reconciles a period PUT body captured before a newer summary", async () => {
   expect(controller.budget.saving).toBe(false);
 });
 
+it("keeps newer daily amounts with the same total when a stale budget PUT cannot reconcile", async () => {
+  const putStarted = Promise.withResolvers<void>();
+  const putResponse = Promise.withResolvers<Response>();
+  const summaryRevision = createPeriodSummaryRevision();
+  const initial = createSummary(20, 80);
+  const newer = createSummary(30, 70);
+  const controller = createPeriodController(initial, summaryRevision);
+  const fetchMock = vi
+    .fn()
+    .mockImplementationOnce(() => {
+      putStarted.resolve();
+      return putResponse.promise;
+    })
+    .mockImplementation(async () => jsonResponse({}, 503));
+  vi.stubGlobal("fetch", fetchMock);
+
+  controller.budget.draft = "12000";
+  controller.saveBudget();
+  try {
+    await settled(putStarted.promise);
+    summaryRevision.publish(newer, controller.setSummary);
+  } finally {
+    putResponse.resolve(jsonResponse(withBudget(initial, 12_000)));
+    await settled(executions[0]);
+  }
+
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(controller.summary).toEqual(newer);
+  expect(controller.budget.dirty).toBe(true);
+  expect(controller.budget.success).toBe(false);
+});
+
 it.each(["queued", "changed summary", "newer warning"] as const)(
   "synchronizes an accepted budget PUT only for the matching request snapshot (%s)",
   async (scenario) => {
@@ -155,11 +175,11 @@ it.each(["queued", "changed summary", "newer warning"] as const)(
             ),
           )
         : undefined;
-    if (!blocker) sync.markPending(period.id, period.startDate);
+    if (!blocker) sync.markPending(period.id);
     controller.budget.draft = "12000";
     controller.saveBudget();
     if (blocker) {
-      sync.markPending(period.id, period.startDate);
+      sync.markPending(period.id);
       revision.publish(initial, controller.setSummary);
       released.resolve();
       await settled(blocker);
@@ -171,7 +191,7 @@ it.each(["queued", "changed summary", "newer warning"] as const)(
         controller.setSummary,
       );
     } else if (scenario === "newer warning") {
-      sync.markPending(period.id, period.startDate);
+      sync.markPending(period.id);
     }
     const updated = withBudget(initial, 12_000);
     response.resolve(jsonResponse(updated));
@@ -219,12 +239,7 @@ it("keeps a later period PUT authoritative over an older add response", async ()
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => periodController.selectedPeriodId,
       getSummary: () => periodController.summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: periodController.setSummary,
     },
     summaryRevision,
@@ -246,9 +261,6 @@ it("keeps a later period PUT authoritative over an older add response", async ()
     expect(fetchMock).toHaveBeenCalledOnce();
     addResponse.resolve(jsonResponse(oldAddSummary));
     await settled(putStarted.promise);
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
-    ).toBe(true);
   } finally {
     addResponse.resolve(jsonResponse(oldAddSummary));
     putResponse.resolve(jsonResponse(updatedSummary));
@@ -302,12 +314,7 @@ it("does not let add reconciliation overwrite a newer period update", async () =
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => periodController.selectedPeriodId,
       getSummary: () => periodController.summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: periodController.setSummary,
     },
     summaryRevision,

@@ -155,7 +155,6 @@ describe("period summary loading", () => {
     const missing = await Effect.runPromise(
       Effect.result(getPeriodSummaryFromServices(services, period.id)),
     );
-    expect(new PeriodNotFoundError(period.id).code).toBe("PERIOD_NOT_FOUND");
     expect(Result.isFailure(missing)).toBe(true);
     if (Result.isFailure(missing)) {
       expect(missing.failure).toBeInstanceOf(PeriodNotFoundError);

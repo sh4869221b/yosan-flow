@@ -11,7 +11,6 @@ export function getModalPreview(
   summary: PeriodSummary | null,
   selectedRow: DailyRow | null,
   inputValue: number | null,
-  mode: "add" | "overwrite",
 ) {
   const current = selectedRow?.usedYen ?? 0;
   if (inputValue == null)
@@ -21,15 +20,14 @@ export function getModalPreview(
       error: null,
     };
 
-  const base = mode === "add" ? current : 0;
-  if (inputValue > Number.MAX_SAFE_INTEGER - base)
+  if (inputValue > Number.MAX_SAFE_INTEGER - current)
     return {
       afterYen: null,
       remainingYen: null,
       error: "日計が扱える金額の上限を超えます。",
     };
 
-  const afterYen = base + inputValue;
+  const afterYen = current + inputValue;
   if (summary == null) return { afterYen, remainingYen: null, error: null };
 
   const included =

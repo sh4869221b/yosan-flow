@@ -1,10 +1,3 @@
-/**
- * Pure calendar grid generation for period calendar.
- *
- * All functions are side-effect-free and unit-testable.
- * The Svelte component imports from here instead of computing inline.
- */
-
 import {
   dayOfMonthLabels,
   MILLISECONDS_PER_DAY,

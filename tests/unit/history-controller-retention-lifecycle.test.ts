@@ -7,33 +7,10 @@ import type { HistoryItem } from "#lib/dashboard/types.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistory,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
-
-function createHistory(id: string, date: string): HistoryItem {
-  return {
-    id,
-    date,
-    operationType: "add",
-    inputYen: 500,
-    beforeTotalYen: 0,
-    afterTotalYen: 500,
-    memo: id,
-    createdAt: "2026-07-12T00:00:00.000Z",
-  };
-}
-
-function deferredResponse(): {
-  readonly promise: Promise<Response>;
-  readonly resolve: (_response: Response) => void;
-} {
-  let resolveResponse: (_response: Response) => void = () => undefined;
-  const promise = new Promise<Response>((resolve) => {
-    resolveResponse = resolve;
-  });
-  return { promise, resolve: resolveResponse };
-}
 
 function createHarness(fetchMock: ReturnType<typeof vi.fn>) {
   let selectedDate = "2026-07-12";
@@ -66,7 +43,7 @@ function createHarness(fetchMock: ReturnType<typeof vi.fn>) {
 
 async function retainOffscreen(
   harness: ReturnType<typeof createHarness>,
-  mutation: ReturnType<typeof deferredResponse>,
+  mutation: PromiseWithResolvers<Response>,
   history: HistoryItem,
 ): Promise<void> {
   harness.setDate(history.date);
@@ -88,13 +65,13 @@ async function retainOffscreen(
 }
 
 it("invalidates retained histories after a later day-add mutation updates the summary", async () => {
-  const mutation = deferredResponse();
+  const mutation = Promise.withResolvers<Response>();
   const fetchMock = vi
     .fn()
     .mockImplementationOnce(() => mutation.promise)
     .mockResolvedValueOnce(jsonResponse({ error: {} }, 503));
   const harness = createHarness(fetchMock);
-  const retained = createHistory("PATCH_RETAINED", "2026-07-12");
+  const retained = createHistory("PATCH_RETAINED", 500, "2026-07-12");
   await retainOffscreen(harness, mutation, retained);
 
   const addMutation = harness.revision.beginMutation("period-1");
@@ -108,13 +85,13 @@ it("invalidates retained histories after a later day-add mutation updates the su
 });
 
 it("invalidates retained histories when the period configuration changes", async () => {
-  const mutation = deferredResponse();
+  const mutation = Promise.withResolvers<Response>();
   const fetchMock = vi
     .fn()
     .mockImplementationOnce(() => mutation.promise)
     .mockResolvedValueOnce(jsonResponse({ error: {} }, 503));
   const harness = createHarness(fetchMock);
-  const retained = createHistory("OLD_CONFIGURATION", "2026-07-12");
+  const retained = createHistory("OLD_CONFIGURATION", 500, "2026-07-12");
   await retainOffscreen(harness, mutation, retained);
 
   harness.setSummary({ ...createSummary(0), budgetYen: 20_000 });
@@ -126,7 +103,7 @@ it("invalidates retained histories when the period configuration changes", async
 });
 
 it("does not retain a successful mutation that settles on the current date", async () => {
-  const committed = createHistory("CURRENT_DATE", "2026-07-12");
+  const committed = createHistory("CURRENT_DATE", 500, "2026-07-12");
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(
@@ -150,9 +127,9 @@ it("does not retain a successful mutation that settles on the current date", asy
 });
 
 it("evicts retained histories after an authoritative history response", async () => {
-  const mutation = deferredResponse();
-  const retained = createHistory("PATCH_RETAINED", "2026-07-12");
-  const authoritative = createHistory("AUTHORITATIVE", retained.date);
+  const mutation = Promise.withResolvers<Response>();
+  const retained = createHistory("PATCH_RETAINED", 500, "2026-07-12");
+  const authoritative = createHistory("AUTHORITATIVE", 500, retained.date);
   const fetchMock = vi
     .fn()
     .mockImplementationOnce(() => mutation.promise)

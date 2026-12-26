@@ -65,29 +65,28 @@ export function createDayEntrySubmissionTracker(
       submittedMutationSequence: number,
       currentMutationSequence: number,
       acceptSummary?: () => void,
-    ): boolean {
+    ): void {
+      if (
+        summary.periodId !== periodId ||
+        submittedMutationSequence !== currentMutationSequence
+      )
+        return;
       const currentBest = bestSuccessfulSummaries.get(periodId);
-      const accepted =
-        summary.periodId === periodId &&
-        submittedMutationSequence === currentMutationSequence;
-      if (accepted) {
-        const previous =
-          currentBest?.mutationSequence === currentMutationSequence
-            ? currentBest
-            : undefined;
-        const merged = mergeAddedSummary(summary, previous?.summary ?? null);
-        bestSuccessfulSummaries.set(periodId, {
-          acceptSummaries: retainMatchingAcknowledgements(
-            summary,
-            merged,
-            acceptSummary,
-            previous,
-          ),
-          mutationSequence: currentMutationSequence,
-          summary: merged,
-        });
-      }
-      return accepted;
+      const previous =
+        currentBest?.mutationSequence === currentMutationSequence
+          ? currentBest
+          : undefined;
+      const merged = mergeAddedSummary(summary, previous?.summary ?? null);
+      bestSuccessfulSummaries.set(periodId, {
+        acceptSummaries: retainMatchingAcknowledgements(
+          summary,
+          merged,
+          acceptSummary,
+          previous,
+        ),
+        mutationSequence: currentMutationSequence,
+        summary: merged,
+      });
     },
     getBest(
       periodId: string,
@@ -104,9 +103,6 @@ export function createDayEntrySubmissionTracker(
     },
     hasActive(periodId: string): boolean {
       return activeCounts.has(periodId);
-    },
-    shouldReconcile(periodId: string): boolean {
-      return !summaryRevision.isMutationActive(periodId);
     },
   };
 }

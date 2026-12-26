@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import {
+  expectResponsiveSheet,
   getBaseUrl,
   resetTestData,
   waitForDashboardReady,
@@ -37,41 +38,7 @@ test("fits and scrolls the boundary sheet across viewport sizes", async ({
   await waitForSurfaceAnimations(dialog);
   await page.screenshot({ path: testInfo.outputPath("boundary-390.png") });
 
-  for (const width of [375, 760, 761, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await waitForSurfaceAnimations(dialog);
-    const bounds = await dialog.boundingBox();
-    expect(bounds).not.toBeNull();
-    if (!bounds) throw new Error("Missing boundary sheet");
-    if (width <= 760) {
-      expect(bounds.x).toBeCloseTo(0, 0);
-      expect(bounds.width).toBeCloseTo(width, 0);
-      expect(bounds.y + bounds.height).toBeCloseTo(844, 0);
-    } else {
-      expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
-      expect(bounds.y + bounds.height / 2).toBeCloseTo(422, 0);
-    }
-  }
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await waitForSurfaceAnimations(dialog);
-  expect(
-    await dialog.evaluate(
-      (element) => element.scrollHeight > element.clientHeight,
-    ),
-  ).toBe(true);
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <= innerWidth &&
-        document.body.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  expect(
-    await dialog.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
+  await expectResponsiveSheet(page, dialog);
   const title = dialog.getByRole("heading", {
     name: "予算期間の境界を変更しますか？",
   });
@@ -125,19 +92,7 @@ test("shows an accessible boundary confirmation and cancels without writing", as
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await seedBoundaryPair(request);
-  let confirmPutCount = 0;
-  page.on("request", (outgoingRequest) => {
-    if (outgoingRequest.method() !== "PUT") return;
-    const body: unknown = outgoingRequest.postDataJSON();
-    if (
-      typeof body === "object" &&
-      body != null &&
-      "confirmation" in body &&
-      body.confirmation != null
-    ) {
-      confirmPutCount += 1;
-    }
-  });
+  const { writes, proposal } = observeBoundaryWrites(page);
 
   await gotoTarget(page);
   await proposeBoundaryChange(page);
@@ -167,6 +122,7 @@ test("shows an accessible boundary confirmation and cancels without writing", as
   await cancelButton.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("current-period-range-start")).toBeFocused();
+  expect(writes).toEqual([proposal]);
   await expect(page.getByTestId("current-period-range-start")).toHaveValue(
     target.startDate,
   );
@@ -197,7 +153,7 @@ test("shows an accessible boundary confirmation and cancels without writing", as
   await expect(page.getByTestId("current-period-range-end")).toHaveValue(
     target.endDate,
   );
-  expect(confirmPutCount).toBe(0);
+  expect(writes).toEqual([proposal, proposal]);
 
   const cancelledPair = await assertUnchangedPair(request);
   await writeFile(
@@ -308,6 +264,7 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("#range-settings-heading")).toBeFocused();
     const mobilePair = await assertUpdatedPair(request);
+    expect(confirmPutCount).toBe(2);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
@@ -315,7 +272,11 @@ test.describe("stale confirmation, no-dialog cases, and double submit", () => {
       path: testInfo.outputPath("mobile.png"),
     });
     apiStates.mobile = mobilePair;
-    actions.push({ phase: "mobile-complete", horizontalOverflow: false });
+    actions.push({
+      phase: "mobile-complete",
+      confirmPutCount,
+      horizontalOverflow: false,
+    });
 
     await writeFile(
       testInfo.outputPath("api.json"),

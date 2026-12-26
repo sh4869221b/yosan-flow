@@ -76,9 +76,7 @@ function reconcileEffect(
     if (dependencies.getSelectedPeriodId() !== periodId) return;
     if (listResult._tag === "Failure") {
       if (reportError) dependencies.setError(listResult.failure);
-      yield* submission == null
-        ? dependencies.refreshSummaryEffect(periodId, false)
-        : dependencies.refreshSummaryEffect(periodId, false, submission);
+      yield* dependencies.refreshSummaryEffect(periodId, false, submission);
     } else if (
       !mutationIsFresh &&
       dependencies.summaryRevision.get(periodId) === revision
@@ -158,7 +156,7 @@ function settleUpdateEffect(
 export function fetchUpdateWithSummarySync(
   summaryRevision: PeriodSummaryRevision,
   periodId: string,
-  body: PeriodUpdateRequest | Pick<SavePeriodPayload, "budgetYen">,
+  body: PeriodUpdateRequest,
 ) {
   return Effect.gen(function* () {
     const acceptSummary = summaryRevision.captureSummarySync(periodId);
@@ -207,7 +205,6 @@ function openConfirmation(
       previousId,
       nextId,
       requestSequence: request.sequence,
-      selectedPeriodId: periodId,
       previousRevision: revision(previousId),
       nextRevision: revision(nextId),
     },

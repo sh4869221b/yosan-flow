@@ -1,7 +1,7 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import type { TracingAdapter } from "#lib/server/observability/tracing.ts";
 import { getRequestTracing } from "#lib/server/observability/tracing-workers.ts";
-import { runApiEffect, toEffectError } from "#lib/server/effect/runtime.ts";
+import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import {
   observeMutationInitialization,
   runMutationResponse,
@@ -42,9 +42,6 @@ export function _createPeriodGetHandler(
         headers: { "cache-control": "no-store" },
       });
     } catch (error) {
-      if (!(error instanceof Error)) {
-        return toApiErrorResponse(toEffectError(error));
-      }
       return toApiErrorResponse(error);
     }
   };
@@ -64,58 +61,51 @@ export function _createPeriodPutHandler(
     runMutationResponse(
       "period.update",
       async (context) => {
-        try {
-          const periodId = parsePeriodId(params.periodId);
-          const body = await runApiEffect(parseRequestBodyObject(request));
-          const updateRequest = parsePeriodUpdateRequest(body);
-          if (updateRequest.confirmation !== undefined) {
-            context.operation = "period.boundary.confirm";
-          }
+        const periodId = parsePeriodId(params.periodId);
+        const body = await runApiEffect(parseRequestBodyObject(request));
+        const updateRequest = parsePeriodUpdateRequest(body);
+        if (updateRequest.confirmation !== undefined) {
+          context.operation = "period.boundary.confirm";
+        }
 
-          const result = await runApiEffect(
-            dependencies.services.updatePeriod(
-              periodId,
-              updateRequest,
-              dependencies.tracing,
-            ),
-          );
-          switch (result.kind) {
-            case "confirmation-required":
-              context.operation = "period.boundary.propose";
-              return {
-                errorCode: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
-                response: Response.json(
-                  {
-                    error: PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR,
-                    proposal: result.proposal,
-                  },
-                  { status: 409 },
-                ),
-              };
-            case "updated": {
-              const display = await runApiEffect(
-                getDisplayPeriodSummary(
-                  dependencies.services,
-                  result.period,
-                  dependencies.tracing,
-                ),
-              );
-              return {
-                response: Response.json(
-                  display.summary ?? {
-                    period: result.period,
-                    linkedPeriod: result.linkedPeriod,
-                    ...display,
-                  },
-                ),
-              };
-            }
+        const result = await runApiEffect(
+          dependencies.services.updatePeriod(
+            periodId,
+            updateRequest,
+            dependencies.tracing,
+          ),
+        );
+        switch (result.kind) {
+          case "confirmation-required":
+            context.operation = "period.boundary.propose";
+            return {
+              errorCode: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
+              response: Response.json(
+                {
+                  error: PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR,
+                  proposal: result.proposal,
+                },
+                { status: 409 },
+              ),
+            };
+          case "updated": {
+            const display = await runApiEffect(
+              getDisplayPeriodSummary(
+                dependencies.services,
+                result.period,
+                dependencies.tracing,
+              ),
+            );
+            return {
+              response: Response.json(
+                display.summary ?? {
+                  period: result.period,
+                  linkedPeriod: result.linkedPeriod,
+                  ...display,
+                },
+              ),
+            };
           }
-        } catch (error) {
-          if (!(error instanceof Error)) {
-            throw toEffectError(error);
-          }
-          throw error;
         }
       },
       dependencies.tracing,

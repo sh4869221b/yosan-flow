@@ -4,6 +4,7 @@ import {
   parseRequestBodyObject,
 } from "./month";
 import { Effect } from "effect";
+import { toEffectError } from "#lib/server/effect/runtime.ts";
 import {
   assertValidDate,
   normalizeMemo,
@@ -66,10 +67,7 @@ export function parseDayMutationInput(
     const body = yield* parseRequestBodyObject(request);
     const inputYen = yield* Effect.try({
       try: () => parseNonNegativeIntegerYen(body.inputYen, "inputYen"),
-      catch: (error) =>
-        error instanceof Error
-          ? error
-          : new Error("Invalid day mutation input"),
+      catch: toEffectError,
     });
 
     const memoValue = body.memo;

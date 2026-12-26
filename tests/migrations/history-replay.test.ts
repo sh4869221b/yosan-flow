@@ -26,9 +26,9 @@ function seed(db: DatabaseSync, only: boolean) {
     (rowid, write_order, id, budget_period_id, date, operation_type, input_yen,
       before_total_yen, after_total_yen, memo, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`);
-  // Insert out of write order; all timestamps tie, and IDs sort differently.
+  // Neither rowid nor the history ID follows write_order.
   history.run(
-    90,
+    40,
     3,
     "a-last",
     "target",
@@ -42,7 +42,7 @@ function seed(db: DatabaseSync, only: boolean) {
   if (!only) {
     history.run(10, 1, "z-first", "target", date, "add", 100, 0, 100, nowIso);
     history.run(
-      40,
+      90,
       2,
       "m-middle",
       "target",
@@ -84,6 +84,14 @@ function seed(db: DatabaseSync, only: boolean) {
   total.run("target", date, only ? 25 : 95, nowIso);
   total.run("other", date, 900, nowIso);
   total.run("target", "2026-05-02", 800, nowIso);
+}
+
+function targetTotal(db: DatabaseSync) {
+  return db
+    .prepare(
+      "SELECT total_used_yen FROM daily_totals WHERE budget_period_id = 'target' AND date = ?",
+    )
+    .get(date);
 }
 
 function histories(db: DatabaseSync) {
@@ -191,12 +199,7 @@ describe("history replay totals against SQLite", () => {
           after_total_yen: after,
         })),
       );
-      const target = db
-        .prepare(
-          "SELECT total_used_yen FROM daily_totals WHERE budget_period_id = 'target' AND date = ?",
-        )
-        .get(date);
-      expect(target?.total_used_yen ?? null).toBe(total);
+      expect(targetTotal(db)?.total_used_yen ?? null).toBe(total);
       expect(
         db
           .prepare(
@@ -221,7 +224,7 @@ describe("history replay totals against SQLite", () => {
     seed(db, false);
     db.prepare(
       "UPDATE daily_operation_histories_v2 SET created_at = ?, write_order = 200 WHERE id = 'z-first'",
-    ).run("2026-05-01T01:00:00.000Z");
+    ).run("2026-04-30T23:00:00.000Z");
     const writer = createD1DayEntryWriter({ db: createSqliteD1(db) });
     await runApiEffect(
       writer.writeHistoryReplay({
@@ -237,13 +240,7 @@ describe("history replay totals against SQLite", () => {
       { id: "a-last", before_total_yen: 200, after_total_yen: 225 },
       { id: "z-first", before_total_yen: 225, after_total_yen: 325 },
     ]);
-    expect(
-      db
-        .prepare(
-          "SELECT total_used_yen FROM daily_totals WHERE budget_period_id = 'target' AND date = ?",
-        )
-        .get(date),
-    ).toEqual({ total_used_yen: 325 });
+    expect(targetTotal(db)).toEqual({ total_used_yen: 325 });
   });
 
   it.each([
@@ -291,13 +288,7 @@ describe("history replay totals against SQLite", () => {
         0,
         ...expectedTotals.slice(0, -1),
       ]);
-      expect(
-        db
-          .prepare(
-            "SELECT total_used_yen FROM daily_totals WHERE budget_period_id = 'target' AND date = ?",
-          )
-          .get(date),
-      ).toEqual({ total_used_yen: expectedTotal });
+      expect(targetTotal(db)).toEqual({ total_used_yen: expectedTotal });
       expect(
         db
           .prepare(
@@ -371,12 +362,6 @@ describe("history replay totals against SQLite", () => {
       ),
     ).rejects.toThrow("reject final total");
     expect(histories(db)).toEqual(before);
-    expect(
-      db
-        .prepare(
-          "SELECT total_used_yen FROM daily_totals WHERE budget_period_id = 'target' AND date = ?",
-        )
-        .get(date),
-    ).toEqual({ total_used_yen: 95 });
+    expect(targetTotal(db)).toEqual({ total_used_yen: 95 });
   });
 });

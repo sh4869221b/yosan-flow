@@ -3,7 +3,6 @@ import { expect, it, vi } from "vitest";
 import { createDashboardPageController } from "#lib/dashboard/page-controller.svelte.ts";
 import { createHistoryControllerState } from "#lib/dashboard/history-controller-state.svelte.ts";
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import type { HistoryItem } from "#lib/dashboard/types.ts";
 import {
   captureClientEffects,
   settled,
@@ -11,33 +10,12 @@ import {
 import {
   createSummary,
   jsonResponse,
+  createHistory,
+  testPeriod as period,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
 const date = "2026-07-12";
-const period = {
-  id: "period-1",
-  startDate: date,
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: `${date}T00:00:00.000Z`,
-  updatedAt: `${date}T00:00:00.000Z`,
-};
-
-function history(id: string, inputYen = 500): HistoryItem {
-  return {
-    id,
-    date,
-    operationType: "add",
-    inputYen,
-    beforeTotalYen: 0,
-    afterTotalYen: inputYen,
-    memo: id,
-    createdAt: `${date}T00:00:00.000Z`,
-  };
-}
 
 function createHarness() {
   const revision = createPeriodSummaryRevision();
@@ -62,8 +40,12 @@ function createHarness() {
 }
 
 it.each([
-  ["addition", 2_000, [history("original"), history("added", 1_500)]],
-  ["edit", 2_000, [history("original", 2_000)]],
+  [
+    "addition",
+    2_000,
+    [createHistory("original"), createHistory("added", 1_500)],
+  ],
+  ["edit", 2_000, [createHistory("original", 2_000)]],
   ["deletion", 0, []],
 ] as const)(
   "refreshes open modal histories after an external %s without resetting drafts",
@@ -76,7 +58,8 @@ it.each([
         reads += 1;
         return Promise.resolve(
           jsonResponse({
-            histories: reads === 1 ? [history("original")] : currentHistories,
+            histories:
+              reads === 1 ? [createHistory("original")] : currentHistories,
           }),
         );
       }
@@ -110,8 +93,8 @@ it.each([
 
 it("keeps existing history rows mounted while a resume read is pending", async () => {
   const pending = Promise.withResolvers<Response>();
-  const original = history("original");
-  const updated = history("updated");
+  const original = createHistory("original");
+  const updated = createHistory("updated");
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(jsonResponse({ histories: [original] }))
@@ -132,7 +115,7 @@ it("keeps existing history rows mounted while a resume read is pending", async (
 it("keeps the initial loading indicator until the newer resume read settles", async () => {
   const initial = Promise.withResolvers<Response>();
   const resumed = Promise.withResolvers<Response>();
-  const current = history("current");
+  const current = createHistory("current");
   const fetchMock = vi
     .fn()
     .mockImplementationOnce(() => initial.promise)
@@ -148,7 +131,9 @@ it("keeps the initial loading indicator until the newer resume read settles", as
   resumed.resolve(jsonResponse({ histories: [current] }));
   await settled(refresh);
   expect(controller.historyLoading).toBe(false);
-  initial.resolve(jsonResponse({ histories: [history("old initial read")] }));
+  initial.resolve(
+    jsonResponse({ histories: [createHistory("old initial read")] }),
+  );
   await settled(firstRead);
   expect(controller.histories).toEqual([current]);
 });
@@ -157,7 +142,7 @@ it.each(["closed", "different date", "different period", "reopened"])(
   "drops a resume history response when its modal is %s",
   async (change) => {
     const pending = Promise.withResolvers<Response>();
-    const original = history("original");
+    const original = createHistory("original");
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ histories: [original] }))
@@ -175,7 +160,7 @@ it.each(["closed", "different date", "different period", "reopened"])(
       controller.resetHistories();
       state.open = true;
     }
-    pending.resolve(jsonResponse({ histories: [history("stale")] }));
+    pending.resolve(jsonResponse({ histories: [createHistory("stale")] }));
     await settled(refresh);
 
     expect(controller.histories).toEqual(
@@ -187,8 +172,8 @@ it.each(["closed", "different date", "different period", "reopened"])(
 
 it("waits for an active history edit before resuming its history read", async () => {
   const mutation = Promise.withResolvers<Response>();
-  const original = history("original");
-  const updated = history("original", 2_000);
+  const original = createHistory("original");
+  const updated = createHistory("original", 2_000);
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(jsonResponse({ histories: [original] }))
@@ -220,7 +205,9 @@ it.each(["closed", "reopened", "newer read"])(
   async (change) => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(jsonResponse({ histories: [history("newer read")] }));
+      .mockResolvedValue(
+        jsonResponse({ histories: [createHistory("newer read")] }),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const { controller, revision, state } = createHarness();
     const mutation = revision.beginMutation(period.id);
@@ -238,8 +225,8 @@ it.each(["closed", "reopened", "newer read"])(
 
 it("does not replace a completed history edit with an older resume read", async () => {
   const pending = Promise.withResolvers<Response>();
-  const original = history("original");
-  const updated = history("original", 2_000);
+  const original = createHistory("original");
+  const updated = createHistory("original", 2_000);
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(jsonResponse({ histories: [original] }))
@@ -266,8 +253,8 @@ it("does not replace a completed history edit with an older resume read", async 
 
 it("does not replace a later day save with an older resume history response", async () => {
   const pending = Promise.withResolvers<Response>();
-  const original = history("original");
-  const saved = history("saved", 2_000);
+  const original = createHistory("original");
+  const saved = createHistory("saved", 2_000);
   let historyReads = 0;
   let usedYen = 500;
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
@@ -322,7 +309,7 @@ it("keeps an unrelated day publication from invalidating the current day's resum
     state.summary = summary;
   });
   revision.completeMutation(period.id, mutation);
-  const current = history("current day");
+  const current = createHistory("current day");
   pending.resolve(jsonResponse({ histories: [current] }));
   await settled(refresh);
 

@@ -7,53 +7,32 @@ export function queryDailyOperationHistories(
   args: unknown[],
   state: PeriodAwareD1FakeState,
 ): DailyOperationHistoryRow[] {
-  const normalizedSql = sql.toLowerCase();
-  if (!normalizedSql.includes("daily_operation_histories_v2")) {
-    return [];
-  }
-
+  const suffix = sql
+    .toLowerCase()
+    .replace(/^select .+? from "daily_operation_histories_v2"/, "");
   const rows = [...state.dailyOperationHistories];
+  const inPeriod = '"daily_operation_histories_v2"."budget_period_id" = ?';
+  const date = '"daily_operation_histories_v2"."date"';
   if (
-    normalizedSql.includes(
-      '"daily_operation_histories_v2"."budget_period_id" = ?',
-    ) &&
-    normalizedSql.includes('"daily_operation_histories_v2"."date" = ?') &&
-    normalizedSql.includes('"daily_operation_histories_v2"."id" = ?') &&
-    normalizedSql.includes("limit ?")
+    suffix ===
+    ` where ((${inPeriod} and ${date} < ?) or (${inPeriod} and ${date} > ?)) limit ?`
   ) {
-    return rows
-      .filter(
-        (row) =>
-          row.budget_period_id === String(args[0]) &&
-          row.date === String(args[1]) &&
-          row.id === String(args[2]),
-      )
-      .slice(0, Number(args[3]));
+    return filterEntriesOutsideRange(rows, args);
   }
   if (
-    normalizedSql.includes(
-      '"daily_operation_histories_v2"."budget_period_id" = ?',
-    ) &&
-    normalizedSql.includes('"daily_operation_histories_v2"."date" = ?')
+    suffix ===
+    ` where (${inPeriod} and ${date} = ?) order by "daily_operation_histories_v2"."write_order" desc, rowid desc`
   ) {
     const periodId = String(args[0]);
-    const date = String(args[1]);
+    const day = String(args[1]);
     return rows
-      .filter((row) => row.budget_period_id === periodId && row.date === date)
+      .filter((row) => row.budget_period_id === periodId && row.date === day)
       .sort(
         (left, right) =>
           right.write_order - left.write_order || right.rowid - left.rowid,
       );
   }
-  if (
-    normalizedSql.includes(
-      '"daily_operation_histories_v2"."budget_period_id" = ?',
-    ) &&
-    (normalizedSql.includes('"daily_operation_histories_v2"."date" < ?') ||
-      normalizedSql.includes('"daily_operation_histories_v2"."date" > ?'))
-  ) {
-    return filterEntriesOutsideRange(rows, args);
-  }
-
-  return rows;
+  throw new Error(
+    `Unhandled daily_operation_histories_v2 query in D1 fake: ${sql}`,
+  );
 }

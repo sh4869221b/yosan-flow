@@ -28,10 +28,7 @@ export function createDayEntrySummaryReconciliation(
   const latestRefreshSequences = new Map<string, number>();
   let refreshSequence = 0;
 
-  return (
-    periodId: string,
-    submittedDate: string,
-  ): Effect.Effect<void, never> =>
+  return (periodId: string): Effect.Effect<void, never> =>
     Effect.gen(function* () {
       const currentRefreshSequence = ++refreshSequence;
       const refreshSummaryRevision = dependencies.summaryRevision.get(periodId);
@@ -65,11 +62,9 @@ export function createDayEntrySummaryReconciliation(
           result.success,
           dependencies.setSummary,
         );
-        if (dependencies.getSelectedDate() === submittedDate) {
-          dependencies.setSelectedRow(
-            findSummaryRow(result.success, submittedDate),
-          );
-        }
+        dependencies.setSelectedRow(
+          findSummaryRow(result.success, dependencies.getSelectedDate()),
+        );
         acceptSummary?.();
       }
     });

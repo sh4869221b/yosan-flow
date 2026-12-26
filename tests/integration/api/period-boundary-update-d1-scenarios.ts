@@ -2,20 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SUCCESSOR_ID,
   TARGET_ID,
+  UNCHANGED_PERIODS,
   UPDATE_REQUEST,
+  UPDATE_CONFLICT,
   createD1BoundaryHarness,
   type PreviewBody,
 } from "./period-boundary-update-fixture";
 
-const UPDATE_CONFLICT = {
-  error: {
-    code: "PERIOD_UPDATE_CONFLICT",
-    message: "確認後に予算期間が変更されたため、もう一度操作してください。",
-  },
-} as const;
-
 describe("linked period boundary default D1 handler", () => {
-  it("skips boundary preflight reads for a budget-only update", async () => {
+  it("skips boundary preflight when a budget update supplies unchanged dates", async () => {
     const preparedSql: string[] = [];
     const harness = createD1BoundaryHarness({ preparedSql });
     const response = await harness.put(
@@ -34,10 +29,8 @@ describe("linked period boundary default D1 handler", () => {
   });
 
   it("uses the same preview and atomic confirmation", async () => {
-    // Given
     const harness = createD1BoundaryHarness();
 
-    // When
     const previewResponse = await harness.put(UPDATE_REQUEST);
     const preview: PreviewBody = await previewResponse.json();
     const beforeResponse = await harness.list();
@@ -46,13 +39,9 @@ describe("linked period boundary default D1 handler", () => {
       confirmation: preview.proposal,
     });
 
-    // Then
     expect(previewResponse.status).toBe(409);
     await expect(beforeResponse.json()).resolves.toMatchObject({
-      periods: [
-        { id: TARGET_ID, endDate: "2026-07-20" },
-        { id: SUCCESSOR_ID, startDate: "2026-07-21" },
-      ],
+      periods: UNCHANGED_PERIODS,
     });
     expect(confirmResponse.status).toBe(200);
     await expect(confirmResponse.json()).resolves.toMatchObject({
@@ -113,7 +102,6 @@ describe("linked period boundary default D1 handler", () => {
   });
 
   it("rejects stale confirmation", async () => {
-    // Given
     const harness = createD1BoundaryHarness();
     const preview: PreviewBody = await (
       await harness.put(UPDATE_REQUEST)
@@ -131,13 +119,11 @@ describe("linked period boundary default D1 handler", () => {
       ).status,
     ).toBe(200);
 
-    // When
     const response = await harness.put({
       ...UPDATE_REQUEST,
       confirmation: preview.proposal,
     });
 
-    // Then
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toEqual(UPDATE_CONFLICT);
     await expect((await harness.list()).json()).resolves.toMatchObject({

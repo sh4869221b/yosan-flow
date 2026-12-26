@@ -7,7 +7,6 @@ import {
   createDayEntryFixture,
   getDailyTotal,
   getHistories,
-  oldestFirst,
   seedPeriod,
 } from "./day-entry-fixture";
 
@@ -44,22 +43,22 @@ describe("day entry history replay workflows", () => {
     );
 
     const persistedDailyTotal = await getDailyTotal(fixture);
-    const histories = oldestFirst(await getHistories(fixture));
+    const histories = await getHistories(fixture);
     expect(persistedDailyTotal?.totalUsedYen).toBe(3500);
     expect(histories).toMatchObject([
-      {
-        id: "history-id-1",
-        inputYen: 1500,
-        beforeTotalYen: 0,
-        afterTotalYen: 1500,
-        memo: "first edited",
-      },
       {
         id: "history-id-2",
         inputYen: 2000,
         beforeTotalYen: 1500,
         afterTotalYen: 3500,
         memo: "second",
+      },
+      {
+        id: "history-id-1",
+        inputYen: 1500,
+        beforeTotalYen: 0,
+        afterTotalYen: 1500,
+        memo: "first edited",
       },
     ]);
   });
@@ -87,20 +86,20 @@ describe("day entry history replay workflows", () => {
     );
 
     const persistedDailyTotal = await getDailyTotal(fixture);
-    const histories = oldestFirst(await getHistories(fixture));
+    const histories = await getHistories(fixture);
     expect(persistedDailyTotal?.totalUsedYen).toBe(4000);
     expect(histories).toMatchObject([
-      {
-        id: "history-id-1",
-        inputYen: 1000,
-        beforeTotalYen: 0,
-        afterTotalYen: 1000,
-      },
       {
         id: "history-id-3",
         inputYen: 3000,
         beforeTotalYen: 1000,
         afterTotalYen: 4000,
+      },
+      {
+        id: "history-id-1",
+        inputYen: 1000,
+        beforeTotalYen: 0,
+        afterTotalYen: 1000,
       },
     ]);
   });
@@ -141,10 +140,15 @@ describe("day entry history replay workflows", () => {
     );
 
     const persistedDailyTotal = await getDailyTotal(fixture);
-    const histories = oldestFirst(await getHistories(fixture));
+    const histories = await getHistories(fixture);
     expect(persistedDailyTotal?.totalUsedYen).toBe(900);
     expect(histories).toMatchObject([
-      { id: "history-id-1", afterTotalYen: 1000 },
+      {
+        id: "history-id-3",
+        operationType: "add",
+        beforeTotalYen: 700,
+        afterTotalYen: 900,
+      },
       {
         id: "history-id-2",
         operationType: "overwrite",
@@ -152,12 +156,7 @@ describe("day entry history replay workflows", () => {
         beforeTotalYen: 1000,
         afterTotalYen: 700,
       },
-      {
-        id: "history-id-3",
-        operationType: "add",
-        beforeTotalYen: 700,
-        afterTotalYen: 900,
-      },
+      { id: "history-id-1", afterTotalYen: 1000 },
     ]);
   });
 

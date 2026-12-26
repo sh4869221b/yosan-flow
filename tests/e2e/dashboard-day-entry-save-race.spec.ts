@@ -7,6 +7,8 @@ import {
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
 import { addDays, getBaseUrl } from "./dashboard-shared";
+import { postDayAdd } from "./helpers/db";
+import { waitForResponse } from "./period-operation-state-helpers";
 
 configureDashboardDayEntryE2E();
 
@@ -47,23 +49,14 @@ test("refreshes a reopened same-day modal after the pending save completes", asy
 
   await expect(modal).toBeVisible();
   await expect(modal.getByRole("button", { name: "追加中..." })).toBeDisabled();
-  const addResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" && response.url() === addUrl,
-  );
-  const savedHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" && response.url() === historyUrl,
-  );
+  const addResponse = waitForResponse(page, addUrl, "POST");
+  const savedHistoryResponse = waitForResponse(page, historyUrl, "GET");
   saveReleased.resolve();
   expect((await addResponse).ok()).toBe(true);
   await expect(modal).toBeHidden();
   expect((await savedHistoryResponse).ok()).toBe(true);
 
-  const reopenedHistoryResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" && response.url() === historyUrl,
-  );
+  const reopenedHistoryResponse = waitForResponse(page, historyUrl, "GET");
   await page.getByTestId(`calendar-day-${todayDate}`).click();
   await expect(modal).toBeVisible();
   await expect(modal).toContainText(`対象日: ${todayDate}`);
@@ -75,13 +68,13 @@ test("refreshes a reopened same-day modal after the pending save completes", asy
   await expect(modal).toBeVisible();
 });
 
-test("does not start an old-day history refresh after switching days", async ({
+test("refreshes the selected day's preview without moving focus or reloading the old history", async ({
   page,
   request,
 }) => {
   const { periodId, todayDate } = await seedCurrentPeriod(request);
   const secondDate = addDays(todayDate, 1);
-  const summaryUrl = `/api/periods/${encodeURIComponent(periodId)}`;
+  const summaryUrl = `${getBaseUrl()}/api/periods/${encodeURIComponent(periodId)}`;
   const oldHistoryUrl = `${summaryUrl}/days/${encodeURIComponent(todayDate)}/history`;
   const summaryIntercepted = Promise.withResolvers<void>();
   const summaryReleased = Promise.withResolvers<void>();
@@ -93,13 +86,14 @@ test("does not start an old-day history refresh after switching days", async ({
     periodId,
     date: todayDate,
   });
-  await page.route(`**${summaryUrl}`, async (route) => {
+  await page.route(summaryUrl, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
     summaryIntercepted.resolve();
     await summaryReleased.promise;
     await route.continue();
   });
-  await page.route(`**${oldHistoryUrl}`, async (route) => {
-    oldHistoryRequests += 1;
+  await page.route(oldHistoryUrl, async (route) => {
+    if (route.request().method() === "GET") oldHistoryRequests += 1;
     await route.continue();
   });
 
@@ -114,10 +108,29 @@ test("does not start an old-day history refresh after switching days", async ({
   await expect(modal).toBeHidden();
   await summaryIntercepted.promise;
 
-  await page.getByTestId(`calendar-day-${secondDate}`).click();
-  await expect(modal).toBeVisible();
-  await expect(modal).toContainText(`対象日: ${secondDate}`);
-  summaryReleased.resolve();
+  const amount = modal.getByLabel("追加する支出額 (円)");
+  try {
+    await openDayEntryAndWaitForHistory({ page, periodId, date: secondDate });
+    await amount.fill("5");
+    await expect(modal).toContainText(
+      "現在 0 円 ＋ 今回の追加 5 円 ＝ 日計 5 円",
+    );
+    const added = await postDayAdd(
+      request,
+      `${summaryUrl}/days/${secondDate}/add`,
+      {
+        data: { inputYen: 50 },
+      },
+    );
+    expect(added.status()).toBe(200);
+  } finally {
+    summaryReleased.resolve();
+  }
+  await expect(modal).toContainText(
+    "現在 50 円 ＋ 今回の追加 5 円 ＝ 日計 55 円",
+  );
+  await expect(amount).toHaveValue("5");
+  await expect(amount).toBeFocused();
   await expect(
     page
       .getByTestId(`calendar-day-${todayDate}`)
@@ -147,19 +160,13 @@ test("keeps a newer day-entry modal open when an older save finishes", async ({
 
   let intercepted = 0;
   let released = 0;
-  let signalIntercepted: (() => void) | undefined;
-  let releaseHistory: (() => void) | undefined;
-  const historyIntercepted = new Promise<void>((resolve) => {
-    signalIntercepted = resolve;
-  });
-  const historyReleased = new Promise<void>((resolve) => {
-    releaseHistory = resolve;
-  });
+  const historyIntercepted = Promise.withResolvers<void>();
+  const historyReleased = Promise.withResolvers<void>();
 
   await page.route(`**${historyUrl}`, async (route) => {
     intercepted += 1;
-    signalIntercepted?.();
-    await historyReleased;
+    historyIntercepted.resolve();
+    await historyReleased.promise;
     await route.continue();
     released += 1;
   });
@@ -180,7 +187,7 @@ test("keeps a newer day-entry modal open when an older save finishes", async ({
       .getByTestId(`calendar-day-${todayDate}`)
       .getByTestId(`used-${todayDate}`),
   ).toHaveText("2000 円");
-  await historyIntercepted;
+  await historyIntercepted.promise;
   expect(intercepted).toBe(1);
   expect(released).toBe(0);
 
@@ -204,7 +211,7 @@ test("keeps a newer day-entry modal open when an older save finishes", async ({
   ).toHaveText("3000 円");
 
   // Then: releasing the older save must not overwrite the completed newer save.
-  releaseHistory?.();
+  historyReleased.resolve();
   await expect.poll(() => released).toBe(1);
   await expect(modal).toBeHidden();
   await page.getByTestId(`calendar-day-${secondDate}`).click();

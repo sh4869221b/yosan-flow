@@ -3,16 +3,12 @@ import {
   DailyEntryPeriodRangeError,
   type D1DayEntryWriter,
 } from "#lib/server/db/day-entry-writer.ts";
-import type {
-  BudgetPeriodRecord,
-  BudgetPeriodRepository,
-} from "#lib/server/db/budget-period-repository.ts";
-import { isDateWithinPeriod } from "#lib/server/domain/budget-period.ts";
+import type { BudgetPeriodRepository } from "#lib/server/db/budget-period-repository.ts";
 import {
   DateOutOfPeriodError,
   HistoryNotFoundError,
-  PeriodNotFoundError,
 } from "#lib/server/services/day-entry-service.ts";
+import { validatePeriodDateEffect } from "#lib/server/services/day-entry/preparation.ts";
 import type { DayEntryServicePort } from "./types";
 import {
   dayEntryFingerprint,
@@ -41,23 +37,6 @@ type CreateD1DayEntryServiceInput = {
   readonly createHistoryId: () => string;
 };
 
-function validatePeriodDate(
-  budgetPeriodRepository: BudgetPeriodRepository,
-  periodId: string,
-  date: string,
-): Effect.Effect<BudgetPeriodRecord, Error> {
-  return Effect.gen(function* () {
-    const period = yield* budgetPeriodRepository.findById(periodId);
-    if (!period) {
-      return yield* Effect.fail(new PeriodNotFoundError(periodId));
-    }
-    if (!isDateWithinPeriod(date, period.startDate, period.endDate)) {
-      return yield* Effect.fail(new DateOutOfPeriodError(date, periodId));
-    }
-    return period;
-  });
-}
-
 export function createD1DayEntryService(
   input: CreateD1DayEntryServiceInput,
 ): DayEntryServicePort {
@@ -69,7 +48,7 @@ export function createD1DayEntryService(
     operationType: "add" | "overwrite",
   ): Effect.Effect<Record<string, never>, Error> {
     return Effect.gen(function* () {
-      const validate = validatePeriodDate(
+      const validate = validatePeriodDateEffect(
         budgetPeriodRepository,
         command.periodId,
         command.date,
@@ -104,8 +83,6 @@ export function createD1DayEntryService(
             date: command.date,
             operationType,
             inputYen: command.inputYen,
-            beforeTotalYen: 0,
-            afterTotalYen: command.inputYen,
             memo,
             createdAt: nowIso,
           },
@@ -133,7 +110,7 @@ export function createD1DayEntryService(
     mutation: HistoryMutation,
   ): Effect.Effect<Record<string, never>, Error> {
     return Effect.gen(function* () {
-      yield* validatePeriodDate(
+      yield* validatePeriodDateEffect(
         budgetPeriodRepository,
         command.periodId,
         command.date,
@@ -156,13 +133,10 @@ export function createD1DayEntryService(
     addDailyAmount: (command) => execute(command, "add"),
     overwriteDailyAmount: (command) => execute(command, "overwrite"),
     updateHistoryEntry: (command) =>
-      Effect.gen(function* () {
-        const memo = command.memo ?? null;
-        return yield* replayHistoryMutation(command, {
-          kind: "update",
-          inputYen: command.inputYen,
-          memo,
-        });
+      replayHistoryMutation(command, {
+        kind: "update",
+        inputYen: command.inputYen,
+        memo: command.memo ?? null,
       }),
     deleteHistoryEntry: (command) =>
       replayHistoryMutation(command, { kind: "delete" }),

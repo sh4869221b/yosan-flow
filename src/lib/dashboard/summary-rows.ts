@@ -94,6 +94,7 @@ export function summarySpendingMatches(
       candidate.dailyRows.every(
         (row, index) =>
           row.date === current.dailyRows[index]?.date &&
+          row.usedYen === current.dailyRows[index]?.usedYen &&
           row.isRecorded === current.dailyRows[index]?.isRecorded,
       ))
   );

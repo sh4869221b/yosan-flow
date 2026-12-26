@@ -63,12 +63,6 @@
     if (inputValue != null) inputError = null;
   });
 
-  function handleClose(): void {
-    if (!saving) {
-      close();
-    }
-  }
-
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (!date || submitDisabled) {
@@ -138,7 +132,7 @@
       variant="outline"
       class="h-auto min-h-12"
       type="button"
-      onclick={handleClose}
+      onclick={close}
       disabled={saving}
     >
       <X size={18} strokeWidth={2.4} aria-hidden="true" />

@@ -72,11 +72,7 @@ describe("period daily history mutations", () => {
       ),
     });
     expect(historyResponse.status).toBe(200);
-    const historyJson = (await historyResponse.json()) as {
-      histories: unknown[];
-    };
-    expect(historyJson.histories).toHaveLength(1);
-    expect(historyJson).toMatchObject({
+    await expect(historyResponse.json()).resolves.toMatchObject({
       histories: [{ id: "history-dup", inputYen: 1000 }],
     });
   });

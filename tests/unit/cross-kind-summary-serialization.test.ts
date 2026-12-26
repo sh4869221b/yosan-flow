@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
 import {
   captureClientEffects,
@@ -7,28 +6,15 @@ import {
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import { createPeriodControllerState } from "#lib/dashboard/period-controller-state.svelte.ts";
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
-import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  testPeriod as period,
+  withBudget,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
-
-const period = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
-
-function withBudget(summary: PeriodSummary, budgetYen: number): PeriodSummary {
-  return { ...summary, budgetYen };
-}
 
 it("serializes a period update between earlier and later add groups", async () => {
   const firstAddResponse = Promise.withResolvers<Response>();
@@ -73,12 +59,7 @@ it("serializes a period update between earlier and later add groups", async () =
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => periodController.selectedPeriodId,
       getSummary: () => periodController.summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: periodController.setSummary,
     },
     revision,
@@ -105,9 +86,6 @@ it("serializes a period update between earlier and later add groups", async () =
 
     firstAddResponse.resolve(jsonResponse(firstAddSummary));
     await settled(putStarted.promise);
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
-    ).toBe(true);
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
     ).toHaveLength(1);

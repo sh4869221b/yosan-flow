@@ -52,26 +52,17 @@ describe("client yen input boundary", () => {
     },
   );
 
-  it("checks the exact delta in each operation mode", () => {
+  it("rejects additions that exceed the daily or period total limit", () => {
     const max = Number.MAX_SAFE_INTEGER;
     const summary = createSummary(max - 5, 5);
     const [first, second] = summary.dailyRows;
-    expect(getModalPreview(summary, first, 6, "add")).toMatchObject({
+    expect(getModalPreview(summary, first, 6)).toMatchObject({
       afterYen: null,
       error: "日計が扱える金額の上限を超えます。",
     });
-    expect(getModalPreview(summary, second, 1, "add")).toMatchObject({
+    expect(getModalPreview(summary, second, 1)).toMatchObject({
       afterYen: null,
       error: "期間合計が扱える金額の上限を超えます。",
-    });
-    expect(getModalPreview(summary, second, 6, "overwrite")).toMatchObject({
-      afterYen: null,
-      error: "期間合計が扱える金額の上限を超えます。",
-    });
-    expect(getModalPreview(summary, second, 5, "overwrite")).toEqual({
-      afterYen: 5,
-      remainingYen: summary.budgetYen - max,
-      error: null,
     });
   });
 

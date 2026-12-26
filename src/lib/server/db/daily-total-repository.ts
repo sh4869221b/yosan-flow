@@ -44,10 +44,6 @@ export interface DailyTotalRepository {
     tx: DailyTotalTransaction,
     input: { date: string; budgetPeriodId: string },
   ): Effect.Effect<void, Error>;
-  upsertDailyTotal(
-    tx: DailyTotalTransaction,
-    input: DailyTotalUpsertInput,
-  ): Effect.Effect<DailyTotalRecord, Error>;
 }
 
 interface D1DailyTotalRepository {
@@ -96,9 +92,6 @@ export function createDailyTotalRepository(): DailyTotalRepository {
           if (!found) {
             return null;
           }
-          if (found.budgetPeriodId !== budgetPeriodId) {
-            return null;
-          }
           return cloneDailyTotal(found);
         },
         catch: toEffectError,
@@ -119,13 +112,6 @@ export function createDailyTotalRepository(): DailyTotalRepository {
             toDailyTotalKey(input.date, input.budgetPeriodId),
           );
         },
-        catch: toEffectError,
-      });
-    },
-
-    upsertDailyTotal(tx, input) {
-      return Effect.try({
-        try: () => setDailyTotalRecord(tx, input),
         catch: toEffectError,
       });
     },

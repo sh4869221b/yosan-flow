@@ -11,19 +11,10 @@ import {
 import {
   createSummary,
   jsonResponse,
+  testPeriod as period,
 } from "./day-entry-controller-test-fixtures";
 
 const executions = captureClientEffects();
-const period = {
-  id: "period-1",
-  startDate: "2026-07-12",
-  endDate: "2026-07-13",
-  budgetYen: 10_000,
-  status: "active" as const,
-  predecessorPeriodId: null,
-  createdAt: "2026-07-12T00:00:00.000Z",
-  updatedAt: "2026-07-12T00:00:00.000Z",
-};
 const data = () => ({
   today: "2026-07-12",
   periods: [period],
@@ -160,18 +151,17 @@ it("clears a 204 warning only after adopting a post-save summary on resume", asy
 
 it("keeps a newer save pending when the summary read began before it", () => {
   const sync = createDayEntrySyncState(() => period.id);
-  const date = period.startDate;
   const beforeSave = sync.captureSummarySync(period.id);
-  sync.markPending(period.id, date);
+  sync.markPending(period.id);
   beforeSave?.();
   expect(sync.pending).toBe(true);
 
   const afterFirstSave = sync.captureSummarySync(period.id);
-  sync.markPending(period.id, date);
+  sync.markPending(period.id);
   afterFirstSave?.();
   expect(sync.pending).toBe(true);
 
-  sync.markPending("period-2", date);
+  sync.markPending("period-2");
   sync.captureSummarySync("period-2")?.();
   expect(sync.pending).toBe(true);
 
