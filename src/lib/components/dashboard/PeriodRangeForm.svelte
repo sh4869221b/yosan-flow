@@ -207,7 +207,7 @@
           class="justify-self-start"
           type="button"
           onclick={onretry}
-          disabled={confirmation.refreshing}
+          disabled={interactionDisabled || loading}
         >
           最新情報を再取得
         </Button>

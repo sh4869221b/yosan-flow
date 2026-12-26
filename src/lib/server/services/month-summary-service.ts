@@ -2,16 +2,16 @@ import { Effect, Fiber } from "effect";
 import { YenTotalOutOfRangeError } from "#lib/server/domain/yen.ts";
 import { toEffectError } from "#lib/server/effect/runtime.ts";
 import type { BudgetPeriodRecord } from "#lib/server/db/budget-period-repository.ts";
+import { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
 import {
   noopTracing,
   type TracingAdapter,
 } from "#lib/server/observability/tracing.ts";
 import { withTracingEffect } from "#lib/server/observability/tracing-effect.ts";
 import type { InMemoryApiServices } from "#lib/server/services/api-services/types.ts";
-import type { PeriodSummary } from "#lib/server/services/period-summary/period-summary-calculator.ts";
 import {
   calculatePeriodSummary,
-  PeriodNotFoundError,
+  type PeriodSummary,
 } from "#lib/server/services/period-summary/period-summary-calculator.ts";
 
 export { getApiServices } from "#lib/server/services/api-services/cache.ts";

@@ -16,14 +16,10 @@ test("rejects malformed day-entry yen values before requests", async ({
 
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
   await waitForDashboardReady(page);
-  let addRequestCount = 0;
-  await page.route(
-    `**/api/periods/${periodId}/days/${todayDate}/add`,
-    async (route) => {
-      addRequestCount += 1;
-      await route.continue();
-    },
-  );
+  let postRequestCount = 0;
+  page.on("request", (outgoing) => {
+    if (outgoing.method() === "POST") postRequestCount += 1;
+  });
 
   await page.getByTestId(`calendar-day-${todayDate}`).click();
   const modal = page.getByTestId("day-entry-modal");
@@ -32,10 +28,23 @@ test("rejects malformed day-entry yen values before requests", async ({
   const amountInput = modal.getByLabel("追加する支出額 (円)");
   await expect(amountInput).toHaveAttribute("type", "text");
   await expect(amountInput).toHaveAttribute("inputmode", "numeric");
-  for (const input of ["", "9007199254740993"]) {
+  const memo = "小数入力でも保持されるメモ";
+  const amountError = modal.locator("#day-entry-amount-error");
+  await modal.getByLabel("メモ").fill(memo);
+  for (const input of ["", "9007199254740993", "1.5"]) {
     await amountInput.fill(input);
     await modal.getByRole("button", { name: "支出を追加" }).click();
-    await expect(modal.getByRole("alert")).toContainText(
+    await expect(amountInput).toBeFocused();
+    await expect(amountInput).toHaveValue(input);
+    await expect(modal.getByLabel("メモ")).toHaveValue(memo);
+    await expect(amountInput).toHaveAttribute("aria-invalid", "true");
+    await expect(amountInput).toHaveAttribute(
+      "aria-describedby",
+      "day-entry-amount-error",
+    );
+    await expect(amountError).toHaveAttribute("role", "alert");
+    await expect(amountError).toBeVisible();
+    await expect(amountError).toContainText(
       "入力額は 0 以上の整数で入力してください。",
     );
     await expect(
@@ -43,29 +52,12 @@ test("rejects malformed day-entry yen values before requests", async ({
         .getByTestId(`calendar-day-${todayDate}`)
         .getByTestId(`used-${todayDate}`),
     ).toHaveText("0 円");
+
+    await amountInput.fill("1200");
+    await expect(amountInput).toHaveAttribute("aria-invalid", "false");
+    await expect(amountError).toHaveCount(0);
+    expect(postRequestCount).toBe(0);
   }
-
-  const memo = "小数入力でも保持されるメモ";
-  await amountInput.fill("1.5");
-  await modal.getByLabel("メモ").fill(memo);
-  await modal.getByRole("button", { name: "支出を追加" }).click();
-
-  await expect(amountInput).toBeFocused();
-  await expect(amountInput).toHaveValue("1.5");
-  await expect(modal.getByLabel("メモ")).toHaveValue(memo);
-  await expect(amountInput).toHaveAttribute("aria-invalid", "true");
-  const describedBy = await amountInput.getAttribute("aria-describedby");
-  expect(describedBy).toBe("day-entry-amount-error");
-  await expect(modal.locator(`#${describedBy}`)).toHaveAttribute(
-    "role",
-    "alert",
-  );
-
-  await amountInput.fill("1200");
-  await expect(amountInput).toHaveAttribute("aria-invalid", "false");
-  await expect(modal.locator("#day-entry-amount-error")).toHaveCount(0);
-
-  expect(addRequestCount).toBe(0);
 });
 
 test("shows save error and keeps input on failed day entry update", async ({
@@ -79,8 +71,9 @@ test("shows save error and keeps input on failed day entry update", async ({
   const retryBarrier = Promise.withResolvers<void>();
   let addRequestCount = 0;
   await page.route(
-    `**/api/periods/${periodId}/days/${todayDate}/add`,
+    `${getBaseUrl()}/api/periods/${periodId}/days/${todayDate}/add`,
     async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
       addRequestCount += 1;
       if (addRequestCount === 2) {
         await retryBarrier.promise;
@@ -143,8 +136,9 @@ test("shows history load error while keeping the day entry modal usable", async 
   await page.goto(`${getBaseUrl()}/?periodId=${encodeURIComponent(periodId)}`);
   await waitForDashboardReady(page);
   await page.route(
-    `**/api/periods/${periodId}/days/${todayDate}/history`,
+    `${getBaseUrl()}/api/periods/${periodId}/days/${todayDate}/history`,
     async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
       await route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -183,8 +177,9 @@ test("reuses the fallback key when a save response is lost", async ({
   await waitForDashboardReady(page);
 
   const keys: string[] = [];
-  const addPath = `/api/periods/${periodId}/days/${todayDate}/add`;
-  await page.route(`**${addPath}`, async (route) => {
+  const addUrl = `${getBaseUrl()}/api/periods/${periodId}/days/${todayDate}/add`;
+  await page.route(addUrl, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
     keys.push(route.request().headers()["idempotency-key"]);
     const response = await route.fetch();
     expect(response.status()).toBe(200);
@@ -279,6 +274,7 @@ for (const recovery of summaryRecoveryModes) {
     let posts = 0;
     let summaryReads = 0;
     await page.route(addPath, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
       posts++;
       if (posts > 1) return route.continue();
       expect((await route.fetch()).status()).toBe(200);

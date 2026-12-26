@@ -79,7 +79,7 @@ export function _createPeriodPutHandler(
           case "confirmation-required":
             context.operation = "period.boundary.propose";
             return {
-              errorCode: "PERIOD_BOUNDARY_CONFIRMATION_REQUIRED",
+              errorCode: PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR.code,
               response: Response.json(
                 {
                   error: PERIOD_BOUNDARY_CONFIRMATION_REQUIRED_ERROR,

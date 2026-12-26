@@ -6,9 +6,9 @@ import {
   getPeriodSummaryFromServices,
 } from "#lib/server/services/month-summary-service.ts";
 import { YenTotalOutOfRangeError } from "#lib/server/domain/yen.ts";
+import { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
 import {
-  buildPeriodSummary,
-  PeriodNotFoundError,
+  calculatePeriodSummary,
   type PeriodSummaryDailyTotal,
 } from "#lib/server/services/period-summary/period-summary-calculator.ts";
 
@@ -67,12 +67,10 @@ describe("period summary loading", () => {
     "starts both scoped reads before either finishes (%s resolves first)",
     async (first) => {
       const { services, period, totals } = await fixture();
-      const expected = await Effect.runPromise(
-        buildPeriodSummary(services.budgetPeriodRepository, period.id, {
-          jstToday: services.jstToday(),
-          dailyTotals: totals,
-        }),
-      );
+      const expected = calculatePeriodSummary(period, {
+        jstToday: services.jstToday(),
+        dailyTotals: totals,
+      });
       const periodRead = pending<typeof period | null>();
       const totalsRead = pending<PeriodSummaryDailyTotal[]>();
       const find = vi

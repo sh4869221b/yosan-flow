@@ -1,4 +1,4 @@
-import type { DailyRow } from "./calendar-grid";
+import type { DailyRow } from "#lib/dashboard/controller-types.ts";
 
 export type CalendarStatus =
   | "past"

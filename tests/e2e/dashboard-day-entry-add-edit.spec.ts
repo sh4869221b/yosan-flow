@@ -98,19 +98,25 @@ test("supports add and history row edit in day modal, and keeps values after rel
     ).toHaveText("2000 円");
     await expect(editingRow).toBeVisible();
     await expect(editAmount).toHaveValue(input);
-  }
-  expect(edits).toEqual([]);
-  await expect(editAmount).toHaveAttribute("aria-invalid", "true");
-  await expect(editAmount).toHaveAttribute("aria-describedby", /history-edit-/);
-  await expect(editAmount).toHaveAccessibleDescription(
-    "入力額は 0 以上の整数で入力してください。",
-  );
-  await expect(editingRow.getByRole("alert")).toContainText(
-    "入力額は 0 以上の整数で入力してください。",
-  );
-  await expect(editAmount).toBeFocused();
+    await expect(editAmount).toHaveAttribute("aria-invalid", "true");
+    await expect(editAmount).toHaveAttribute(
+      "aria-describedby",
+      /history-edit-/,
+    );
+    await expect(editAmount).toHaveAccessibleDescription(
+      "入力額は 0 以上の整数で入力してください。",
+    );
+    await expect(editingRow.getByRole("alert")).toContainText(
+      "入力額は 0 以上の整数で入力してください。",
+    );
+    await expect(editAmount).toBeFocused();
 
-  await editingRow.getByLabel("入力額 (円)").fill("1000");
+    await editAmount.fill("1000");
+    await expect(editAmount).toHaveAttribute("aria-invalid", "false");
+    await expect(editingRow.getByRole("alert")).toHaveCount(0);
+    expect(edits).toEqual([]);
+  }
+
   await editingRow.getByRole("button", { name: "保存", exact: true }).click();
   await expect(
     page

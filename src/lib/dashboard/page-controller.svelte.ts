@@ -103,12 +103,6 @@ export function createDashboardPageController(getData: () => PageData) {
     get createRangeInput() {
       return periodController.createRangeInput;
     },
-    get createStartDate() {
-      return periodController.createStartDate;
-    },
-    get createEndDate() {
-      return periodController.createEndDate;
-    },
     get createPeriodId() {
       return periodController.createPeriodId;
     },

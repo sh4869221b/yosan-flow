@@ -75,6 +75,7 @@
   let historyHeading = $state<HTMLHeadingElement | null>(null);
   let missingEditHeading = $state<HTMLHeadingElement | null>(null);
   let missingDeleteHeading = $state<HTMLHeadingElement | null>(null);
+  const historyRows: Record<string, HistoryRow | null> = Object.create(null);
 
   const openDate = $derived(isOpen ? date : null);
   const retryPending = $derived(loading || activeRetry != null);
@@ -91,6 +92,7 @@
       activeDelete == null &&
       !histories.some((history) => history.id === confirmingDeleteHistoryId),
   );
+  const missingAction = $derived(missingEdit || missingDelete);
 
   const listError = $derived(
     errorMessage &&
@@ -144,7 +146,7 @@
   });
 
   $effect.pre(() => {
-    if (!missingEdit && !missingDelete) return;
+    if (!missingAction) return;
     const focusedElement = document.activeElement;
     const focusedRow = focusedElement?.closest(".history-panel li");
     if (focusedRow == null) return;
@@ -164,6 +166,16 @@
     else resetDelete();
     await tick();
     if (isOpen) historyHeading?.focus();
+  }
+
+  export function cancelActiveAction(): boolean {
+    if (missingAction) {
+      void finishMissingHistory(missingEdit);
+      return true;
+    }
+    const historyId = editingHistoryId ?? confirmingDeleteHistoryId;
+    if (historyId == null) return false;
+    return historyRows[historyId]?.cancelInlineAction() === true;
   }
 
   function clearDeleteSuccess(): void {
@@ -462,6 +474,7 @@
     <ul>
       {#each histories as history (history.id)}
         <HistoryRow
+          bind:this={historyRows[history.id]}
           {history}
           {...rowState(history.id)}
           bind:editInputYen={editDraft.inputYen}

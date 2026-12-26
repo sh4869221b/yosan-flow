@@ -697,6 +697,47 @@ it.each(["list", "summary", "saved-list"])(
   },
 );
 
+it("blocks confirmation retry while a budget save is in flight", async () => {
+  const budgetResponse = Promise.withResolvers<Response>();
+  const budgetStarted = Promise.withResolvers<void>();
+  const latest = updatedTargetSummary();
+  let puts = 0;
+  const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      puts++;
+      if (puts === 1)
+        return Promise.resolve(jsonResponse(confirmationBody, 409));
+      if (puts === 2) return Promise.resolve(jsonResponse(latest));
+      budgetStarted.resolve();
+      return budgetResponse.promise;
+    }
+    return Promise.resolve(jsonResponse({}, 503));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const controller = createController();
+  controller.range.edit(proposal.previous.after);
+  controller.saveRange();
+  await settled(executions[0]);
+  controller.confirmPeriodUpdate();
+  await settled(executions[1]);
+  expect(controller.confirmation.recovery?.saved).toBe(true);
+
+  controller.budget.draft = "13000";
+  controller.saveBudget();
+  try {
+    await settled(budgetStarted.promise);
+    expect(controller.periodInteractionDisabled).toBe(true);
+    controller.refreshPeriodConfirmation();
+    expect(executions).toHaveLength(3);
+    expect(controller.confirmation.refreshing).toBe(false);
+  } finally {
+    budgetResponse.resolve(jsonResponse({ ...latest, budgetYen: 13_000 }));
+    await settled(Promise.all(executions));
+  }
+  expect(controller.summary?.budgetYen).toBe(13_000);
+  expect(controller.budget.dirty).toBe(false);
+});
+
 it.each([
   "wrong-id",
   "revision",

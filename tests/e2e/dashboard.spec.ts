@@ -15,12 +15,15 @@ test.beforeEach(async ({ request }) => {
   await resetTestData(request);
 });
 
-test("creates period", async ({ page }) => {
+test("creates the first period and opens the additional create form", async ({
+  page,
+}) => {
   const today = getCurrentJstDate();
   const endDate = addDays(today, 29);
 
   await page.goto(`${getBaseUrl()}/`);
   await waitForDashboardReady(page);
+  await expect(page.locator("#empty-period-heading")).toBeVisible();
   await expect(page.getByTestId("create-period-panel")).toBeVisible();
   await expect(page.getByLabel("期間ID")).toBeHidden();
   await expect(page.getByLabel("新規予算額 (円)")).toBeVisible();
@@ -50,6 +53,15 @@ test("creates period", async ({ page }) => {
   await expect(page.getByTestId("food-pace-status")).toContainText(
     "基準どおり",
   );
+
+  await page.getByText("次の予算期間を作成する").click();
+  await expect(
+    page.getByTestId("create-period-panel").getByLabel("期間ID"),
+  ).toBeHidden();
+  await openCreateAdvancedSettings(page);
+  await expect(
+    page.getByTestId("create-period-panel").getByLabel("期間ID"),
+  ).toBeVisible();
 });
 
 test("preserves manually edited create ID after applying range", async ({

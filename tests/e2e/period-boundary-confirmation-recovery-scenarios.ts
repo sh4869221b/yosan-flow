@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { getBaseUrl } from "./dashboard-shared";
+import { holdResponse, listUrl } from "./period-operation-state-helpers";
 import {
   proposeNextBoundary,
   observeBoundaryWrites,
@@ -22,6 +23,7 @@ test("clears the spending warning after the confirmed boundary PUT even when sum
   await page.route(
     `${summaryUrl}/days/${target.startDate}/add`,
     async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
       expect((await route.fetch()).status()).toBe(200);
       await route.fulfill({ status: 204 });
     },
@@ -96,10 +98,9 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
         ).status,
       ).toBe(200);
     let failures = 0;
+    const summaryUrl = `${listUrl}/${target.periodId}`;
     await page.route(
-      failingGet !== "summary"
-        ? "**/api/periods"
-        : `**/api/periods/${target.periodId}`,
+      failingGet === "summary" ? summaryUrl : listUrl,
       async (route) => {
         if (route.request().method() === "GET" && failures < 2) {
           failures++;
@@ -117,7 +118,7 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
       (response) =>
         response.request().method() === "PUT" &&
         response.request().postDataJSON().confirmation != null &&
-        response.url().endsWith(`/api/periods/${target.periodId}`),
+        response.url() === summaryUrl,
     );
     await page
       .getByRole("alertdialog")
@@ -167,6 +168,55 @@ for (const failingGet of ["list", "summary", "saved-list"] as const) {
   });
 }
 
+test("blocks a boundary refresh until the pending budget save is reflected", async ({
+  page,
+  request,
+}) => {
+  await seedBoundaryPair(request);
+  await gotoTarget(page);
+  await proposeBoundaryChange(page);
+  await page.route(
+    listUrl,
+    (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 503 })
+        : route.continue(),
+    { times: 1 },
+  );
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "変更する" })
+    .click();
+  const retry = page.getByRole("button", {
+    name: "最新情報を再取得",
+    exact: true,
+  });
+  await expect(retry).toBeEnabled();
+
+  const budget = await holdResponse(
+    page,
+    `${listUrl}/${target.periodId}`,
+    "PUT",
+  );
+  try {
+    await page.getByLabel("期間予算 (円)").fill("135000");
+    await page.getByRole("button", { name: "予算を保存" }).click();
+    expect((await budget.arrived).status()).toBe(200);
+    await expect(retry).toBeDisabled();
+  } finally {
+    budget.release();
+  }
+  await expect(
+    page.getByText("予算を保存しました。", { exact: true }),
+  ).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await retry.click();
+  await expect(
+    page.getByText("期間を保存しました。", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("budget-value")).toContainText("135,000");
+});
+
 test("recovers a saved next-period boundary with GET-only retry", async ({
   page,
   request,
@@ -177,7 +227,7 @@ test("recovers a saved next-period boundary with GET-only retry", async ({
   );
   await proposeNextBoundary(page, request);
   let failures = 0;
-  await page.route("**/api/periods", async (route) => {
+  await page.route(listUrl, async (route) => {
     if (route.request().method() === "GET" && failures++ === 0) {
       await route.fulfill({
         status: 503,

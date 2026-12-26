@@ -100,8 +100,8 @@ it("resets create drafts to their initial values and restores automatic IDs", as
 
   controller.resetCreatePeriod();
 
-  expect(controller.createStartDate).toBe("2026-10-01");
-  expect(controller.createEndDate).toBe("2026-10-30");
+  expect(controller.createRangeInput.draft.startDate).toBe("2026-10-01");
+  expect(controller.createRangeInput.draft.endDate).toBe("2026-10-30");
   expect(controller.createPeriodId).toBe("p-2026-10-01");
   expect(controller.createBudgetInput).toBe("120000");
   expect(controller.createError).toBeNull();
@@ -239,8 +239,8 @@ it("clears the completed created ID and uses original defaults after success", a
 
   expect(controller.createdPeriodId).toBeNull();
   expect(controller.createdRefreshPending).toBe(false);
-  expect(controller.createStartDate).toBe("2026-10-01");
-  expect(controller.createEndDate).toBe("2026-10-30");
+  expect(controller.createRangeInput.draft.startDate).toBe("2026-10-01");
+  expect(controller.createRangeInput.draft.endDate).toBe("2026-10-30");
   expect(controller.selectedPeriodId).toBe(createdPeriod.id);
   expect(executions).toHaveLength(1);
 });
@@ -458,8 +458,8 @@ it("guards create submission during POST and allows resubmission after POST fail
   expect(controller.createSaving).toBe(true);
   expect(controller.createPeriodId).toBe("p-custom");
   expect(controller.createBudgetInput).toBe("130000");
-  expect(controller.createStartDate).toBe("2026-11-01");
-  expect(controller.createEndDate).toBe("2026-11-30");
+  expect(controller.createRangeInput.draft.startDate).toBe("2026-11-01");
+  expect(controller.createRangeInput.draft.endDate).toBe("2026-11-30");
   firstPost.resolve(jsonResponse({ error: { message: "first failure" } }, 503));
   await settled(executions[0]);
   expect(controller.createdPeriodId).toBeNull();
@@ -470,8 +470,8 @@ it("guards create submission during POST and allows resubmission after POST fail
   expect(controller.createError).toBeNull();
   expect(controller.createPeriodId).toBe("p-custom");
   expect(controller.createBudgetInput).toBe("130000");
-  expect(controller.createStartDate).toBe("2026-11-01");
-  expect(controller.createEndDate).toBe("2026-11-30");
+  expect(controller.createRangeInput.draft.startDate).toBe("2026-11-01");
+  expect(controller.createRangeInput.draft.endDate).toBe("2026-11-30");
   expect(postCount).toBe(1);
   controller.createInitialPeriod();
   await settled(executions[1]);
