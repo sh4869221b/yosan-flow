@@ -54,13 +54,6 @@ export const confirmationBody = {
   proposal,
 };
 
-export function forPeriod(
-  summary: PeriodSummary,
-  periodId: string,
-): PeriodSummary {
-  return { ...summary, periodId };
-}
-
 export function updatedTargetSummary(): PeriodSummary {
   return {
     ...createSummary(0),

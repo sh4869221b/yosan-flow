@@ -179,10 +179,8 @@ Renovate is configured in `renovate.json`.
 - Dependency Dashboard Issue is enabled as `Dependency Dashboard`.
 - npm package updates wait until the released version is at least 3 days old before Renovate creates an update branch or PR. Local and CI `pnpm install` also enforce the same 3-day minimum release age for direct and transitive dependencies.
 - A Renovate-only formatting workflow runs `pnpm install --frozen-lockfile` and `pnpm format` on Renovate PR branches, then commits formatter changes back to the PR branch when dependency updates change formatter output.
-- Stable patch/minor updates create PRs immediately, and PR CI is the validation gate.
-- Major updates and current `0.x` dependencies require manual approval from the Dependency Dashboard before Renovate creates the update branch or PR.
-- Core dependencies still require Dependency Dashboard approval for major updates, but their patch/minor updates create PRs automatically after the 3-day release age gate.
-- Core dependencies are the SvelteKit/Svelte/Vite stack, Cloudflare deployment path, Drizzle/Effect server boundary, TypeScript/check/test tooling, and primary Bits UI/date UI dependencies.
+- Renovate opens PRs automatically for stable patch updates and all minor updates, including `0.x` minors. PR CI validates each update.
+- Major updates and all other updates to current `0.x` dependencies require Dependency Dashboard approval before Renovate creates a branch or PR.
 
 E2E を確認する場合（秘密 env file を含まない checkout を使用）:
 

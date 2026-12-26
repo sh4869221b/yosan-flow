@@ -9,6 +9,7 @@ import {
   applyRange,
   assertSelectedBoundary,
   gotoTarget,
+  observeBoundaryWrites,
   seedBoundaryPair,
   target,
 } from "./period-boundary-confirmation-helpers";
@@ -44,11 +45,9 @@ test.describe("independent period operations", () => {
   test("B1 keeps the committed budget when range is applied with a dirty budget", async ({
     page,
   }) => {
-    // Given: both settings have distinct unsaved values.
     await fillDrafts(page);
     const updated = waitForUpdate(page);
 
-    // When: the range is saved through the live API.
     await controls(page).range.click();
     const response = await updated;
 
@@ -100,7 +99,6 @@ test.describe("independent period operations", () => {
         changedRange.endDate,
       );
 
-      // When: the other operation is saved and reconciled.
       const updated = waitForUpdate(page);
       await (budgetFailure ? ui.range : ui.budget).click();
       const response = await updated;
@@ -197,7 +195,6 @@ test.describe("independent period operations", () => {
       ]);
       const updated = waitForUpdate(page);
       try {
-        // When: one operation is submitted through its normal button.
         await (budgetSaving ? ui.budget : ui.range).click();
 
         // Then: only its label is saving at every exact response barrier.
@@ -246,16 +243,7 @@ for (const confirm of [false, true]) {
     await openSettings(page);
     await page.getByLabel("期間予算 (円)").fill("130000");
     const url = `${getBaseUrl()}/api/periods/${target.periodId}`;
-    const writes: unknown[] = [];
-    page.on("request", (outgoing) => {
-      if (outgoing.method() === "PUT" && outgoing.url() === url) {
-        writes.push(outgoing.postDataJSON());
-      }
-    });
-    const payload = {
-      startDate: target.startDate,
-      endDate: "2026-07-21",
-    };
+    const { writes, proposal: payload } = observeBoundaryWrites(page);
     const proposed = waitForResponse(page, url, "PUT");
     await applyRange(page, { endDate: payload.endDate });
     const response = await proposed;
@@ -290,25 +278,24 @@ for (const confirm of [false, true]) {
       0,
     );
 
-    // When: the user resolves the proposal through the existing dialog.
     if (confirm) {
       const updated = waitForUpdate(page, 200, url);
       await dialog
         .getByRole("button", { name: "変更する", exact: true })
         .click();
-      expect((await updated).request().postDataJSON()).toEqual({
-        ...payload,
-        confirmation: proposalBody.proposal,
-      });
+      await updated;
     } else {
       await dialog
         .getByRole("button", { name: "キャンセル", exact: true })
         .click();
     }
 
-    // Then: only confirmation writes; neither outcome changes the budget draft.
     await expect(dialog).toHaveCount(0);
-    expect(writes).toHaveLength(confirm ? 2 : 1);
+    expect(writes).toEqual(
+      confirm
+        ? [payload, { ...payload, confirmation: proposalBody.proposal }]
+        : [payload],
+    );
     await expect(page.getByLabel("期間予算 (円)")).toHaveValue("130000");
     await expect(page.getByTestId("budget-value")).toContainText("120,000");
     await expect(page.getByTestId("current-period-range-end")).toHaveValue(

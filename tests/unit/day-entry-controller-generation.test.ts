@@ -1,15 +1,19 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import {
+  captureClientEffects,
+  settled,
+} from "./period-controller-effect-fixture";
+
+const executions = captureClientEffects();
 
 function createSequencedSubmissionHarness() {
   const firstResponse = Promise.withResolvers<Response>();
@@ -79,13 +83,11 @@ async function submitTwoDayEntries(
 
 describe("day-entry controller modal generation", () => {
   it("keeps the newest state and refreshes history after a stale save completes", async () => {
-    // Given
     const firstSummary = createSummary(2_000, 0);
     const secondSummary = createSummary(2_000, 3_000);
     const harness = createSequencedSubmissionHarness();
     await submitTwoDayEntries(harness);
 
-    // When
     harness.secondResponse.resolve(jsonResponse(secondSummary));
     await vi.waitFor(() => {
       expect(harness.summary).toEqual(secondSummary);
@@ -93,21 +95,17 @@ describe("day-entry controller modal generation", () => {
     });
     harness.firstResponse.resolve(jsonResponse(firstSummary));
 
-    // Then
-    await vi.waitFor(() => {
-      expect(harness.loadHistoryEffect).toHaveBeenCalledTimes(2);
-      expect(harness.publishedSummaries).toEqual([secondSummary]);
-    });
+    await settled(Promise.all(executions));
+    expect(harness.loadHistoryEffect).toHaveBeenCalledTimes(2);
+    expect(harness.publishedSummaries).toEqual([secondSummary]);
     expect(harness.summary).toEqual(secondSummary);
   });
 
   it("applies an older successful summary when the newer submission fails", async () => {
-    // Given
     const firstSummary = createSummary(2_000, 0);
     const harness = createSequencedSubmissionHarness();
     await submitTwoDayEntries(harness, true);
 
-    // When
     harness.secondResponse.resolve(
       jsonResponse({ error: { message: "newer failed" } }, 503),
     );
@@ -116,35 +114,28 @@ describe("day-entry controller modal generation", () => {
     });
     harness.firstResponse.resolve(jsonResponse(firstSummary));
 
-    // Then
-    await vi.waitFor(() => {
-      expect(harness.summary).toEqual(firstSummary);
-    });
+    await settled(Promise.all(executions));
+    expect(harness.summary).toEqual(firstSummary);
   });
 
   it("applies successful summaries in normal submission order", async () => {
-    // Given
     const firstSummary = createSummary(2_000, 0);
     const secondSummary = createSummary(2_000, 3_000);
     const harness = createSequencedSubmissionHarness();
     await submitTwoDayEntries(harness, true);
 
-    // When
     harness.firstResponse.resolve(jsonResponse(firstSummary));
     await vi.waitFor(() => {
       expect(harness.summary).toEqual(firstSummary);
     });
     harness.secondResponse.resolve(jsonResponse(secondSummary));
 
-    // Then
-    await vi.waitFor(() => {
-      expect(harness.summary).toEqual(secondSummary);
-    });
+    await settled(Promise.all(executions));
+    expect(harness.summary).toEqual(secondSummary);
     expect(harness.publishedSummaries).toEqual([firstSummary, secondSummary]);
   });
 
   it("applies an old save summary without mutating a newer modal session", async () => {
-    // Given
     const initialSummary = createSummary(0, 0);
     const returnedSummary = createSummary(2_000, 0);
     const successfulResponse = Promise.withResolvers<Response>();
@@ -157,19 +148,13 @@ describe("day-entry controller modal generation", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },
     });
     controller.openDayEntry({ date: "2026-07-12" });
 
-    // When
     controller.submitDayEntry({
       date: "2026-07-12",
       inputYen: 2_000,
@@ -181,19 +166,16 @@ describe("day-entry controller modal generation", () => {
     controller.openDayEntry({ date: "2026-07-13" });
     successfulResponse.resolve(jsonResponse(returnedSummary));
 
-    // Then
-    await vi.waitFor(() => {
-      expect(summary).toEqual(returnedSummary);
-      expect(controller.modalOpen).toBe(true);
-      expect(controller.selectedDate).toBe("2026-07-13");
-      expect(controller.selectedRow?.usedYen).toBe(0);
-      expect(controller.modalSaving).toBe(false);
-      expect(controller.modalError).toBeNull();
-    });
+    await settled(executions[0]);
+    expect(summary).toEqual(returnedSummary);
+    expect(controller.modalOpen).toBe(true);
+    expect(controller.selectedDate).toBe("2026-07-13");
+    expect(controller.selectedRow?.usedYen).toBe(0);
+    expect(controller.modalSaving).toBe(false);
+    expect(controller.modalError).toBeNull();
   });
 
   it("does not publish an old save failure into a newer modal session", async () => {
-    // Given
     const failedResponse = Promise.withResolvers<Response>();
     let summary = createSummary(0, 0);
     vi.stubGlobal(
@@ -204,12 +186,7 @@ describe("day-entry controller modal generation", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },
@@ -224,18 +201,15 @@ describe("day-entry controller modal generation", () => {
       expect(controller.modalSaving).toBe(true);
     });
 
-    // When
     controller.openDayEntry({ date: "2026-07-13" });
     failedResponse.resolve(
       jsonResponse({ error: { message: "old error" } }, 503),
     );
 
-    // Then
-    await vi.waitFor(() => {
-      expect(controller.modalOpen).toBe(true);
-      expect(controller.selectedDate).toBe("2026-07-13");
-      expect(controller.modalSaving).toBe(false);
-      expect(controller.modalError).toBeNull();
-    });
+    await settled(executions[0]);
+    expect(controller.modalOpen).toBe(true);
+    expect(controller.selectedDate).toBe("2026-07-13");
+    expect(controller.modalSaving).toBe(false);
+    expect(controller.modalError).toBeNull();
   });
 });

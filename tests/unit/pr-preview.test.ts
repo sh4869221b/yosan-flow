@@ -399,6 +399,7 @@ describe("PR Preview lifecycle with fake APIs and CLI", () => {
     });
     await run("deploy");
     expect(runCli).toHaveBeenCalledTimes(1);
+    expect(deployment).toBeUndefined();
     expect(process.exitCode).toBe(1);
     expect(readFileSync(output, "utf8")).toContain("failure=migration");
   });

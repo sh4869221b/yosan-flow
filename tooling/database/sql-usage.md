@@ -111,10 +111,10 @@ these files with ORM calls:
 - `tests/migrations/sqlite-d1.ts` executes application SQL on real SQLite with
   bound parameters and rollback around batches. `cf.test.ts` separately
   checks the D1 migration ledger and data preservation on isolated local D1.
-- `tests/integration/day-entry-write-sqlite.test.ts`,
-  `day-entry-drizzle-batch.test.ts` and `api/period-boundary-generated-sql.test.ts`
-  exercise generated SQL. The small fixture DDL is not the canonical schema;
-  migration/API suites separately cover actual migrated tables and constraints.
+- `tests/integration/day-entry-drizzle-batch.test.ts` exercises generated SQL on
+  migrated SQLite. `api/period-boundary-generated-sql.test.ts` checks generated
+  boundary SQL against a small fixture DDL. Migration/API suites separately
+  cover the actual boundary tables and constraints.
   `api/period-boundary-workerd.test.ts` separately executes the boundary matrix
   against the repository-pinned local workerd with canonical migrations and
   ephemeral state; it does not access remote bindings.

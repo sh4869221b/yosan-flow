@@ -31,9 +31,6 @@ for (const activation of ["label click", "Tab focus"] as const) {
 
     const select = page.getByRole("combobox", { name: "期間を切り替え" });
     await expect(select).toHaveValue(periodId);
-    expect(
-      await select.evaluate((element) => element instanceof HTMLSelectElement),
-    ).toBe(true);
     const key = await select.evaluate((element, targetId) => {
       if (!(element instanceof HTMLSelectElement)) {
         throw new Error("Period selection must use a native select");

@@ -3,8 +3,7 @@
   import { cn } from "#lib/utils.ts";
   import { dialogSheet, dialogSurface } from "./dialog-surface.ts";
   import DialogOverlay from "./dialog-overlay.svelte";
-  import DialogPortal from "./dialog-portal.svelte";
-  import type { Snippet, ComponentProps } from "svelte";
+  import type { Snippet } from "svelte";
 
   let {
     ref = $bindable(null),
@@ -14,16 +13,13 @@
     children,
     ...restProps
   }: Omit<DialogPrimitive.ContentProps, "child" | "children"> & {
-    portalProps?: Omit<
-      ComponentProps<typeof DialogPortal>,
-      "child" | "children"
-    >;
+    portalProps?: Omit<DialogPrimitive.PortalProps, "child" | "children">;
     overlayClass?: string;
     children: Snippet;
   } = $props();
 </script>
 
-<DialogPortal {...portalProps}>
+<DialogPrimitive.Portal {...portalProps}>
   <DialogOverlay class={overlayClass} />
   <DialogPrimitive.Content
     bind:ref
@@ -38,4 +34,4 @@
   >
     {@render children()}
   </DialogPrimitive.Content>
-</DialogPortal>
+</DialogPrimitive.Portal>

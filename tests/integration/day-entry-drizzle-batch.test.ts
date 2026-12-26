@@ -37,9 +37,6 @@ function command(
       date,
       operationType: mode,
       inputYen: amount,
-      // Deliberately stale: the atomic SQL must read the stored total instead.
-      beforeTotalYen: 999,
-      afterTotalYen: 999,
       memo,
       createdAt: nowIso,
     },
@@ -127,19 +124,41 @@ describe("Drizzle-generated day-entry atomic batch", () => {
     ]);
   });
 
-  it.each(["missing", "shortened"])(
-    "writes neither row and preserves the range error when the period is %s",
-    async (state) => {
+  it.each(["add", "overwrite"] as const)(
+    "writes both rows within the range for %s",
+    async (mode) => {
+      const writer = createD1DayEntryWriter({ db: createSqliteD1(db) });
+      await runApiEffect(writer.writeDailyEntry(command("in-range", 50, mode)));
+      expect(totals(db)).toEqual([{ total_used_yen: 50 }]);
+      expect(histories(db)).toEqual([
+        { id: "in-range", before_total_yen: 0, after_total_yen: 50, memo },
+      ]);
+    },
+  );
+
+  it.each([
+    ["add", "missing"],
+    ["add", "shortened"],
+    ["overwrite", "shortened"],
+    ["add", "delayed"],
+    ["overwrite", "delayed"],
+  ] as const)(
+    "writes neither row for %s when the period is %s",
+    async (mode, state) => {
       if (state === "missing") {
         db.prepare("DELETE FROM budget_periods WHERE id = ?").run(periodId);
-      } else {
+      } else if (state === "shortened") {
         db.prepare(
           "UPDATE budget_periods SET end_date = '2026-07-14' WHERE id = ?",
+        ).run(periodId);
+      } else {
+        db.prepare(
+          "UPDATE budget_periods SET start_date = '2026-07-16' WHERE id = ?",
         ).run(periodId);
       }
       const writer = createD1DayEntryWriter({ db: createSqliteD1(db) });
       await expect(
-        runApiEffect(writer.writeDailyEntry(command("guarded", 100))),
+        runApiEffect(writer.writeDailyEntry(command("guarded", 100, mode))),
       ).rejects.toBeInstanceOf(DailyEntryPeriodRangeError);
       expect(totals(db)).toEqual([]);
       expect(histories(db)).toEqual([]);

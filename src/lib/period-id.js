@@ -10,17 +10,12 @@ export function isReservedPeriodId(value) {
   return value === "." || value === "..";
 }
 
-/** @param {string} value */
-export function isWellFormedPeriodId(value) {
-  return value.isWellFormed();
-}
-
 /** @param {unknown} value */
 export function encodePeriodPathSegment(value) {
   if (
     !isNonBlankPeriodId(value) ||
     isReservedPeriodId(value) ||
-    !isWellFormedPeriodId(value)
+    !value.isWellFormed()
   ) {
     return null;
   }

@@ -7,33 +7,14 @@ import { createPeriodUpdateEffect } from "#lib/dashboard/period-controller-updat
 import { createPeriodSummaryRequestTracker } from "#lib/dashboard/period-summary-request-tracker.ts";
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
-import type { HistoryItem } from "#lib/dashboard/types.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistory,
+  invalidJsonResponse,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
-
-function createHistory(id: string): HistoryItem {
-  return {
-    id,
-    date: "2026-07-12",
-    operationType: "add",
-    inputYen: 500,
-    beforeTotalYen: 0,
-    afterTotalYen: 500,
-    memo: id,
-    createdAt: "2026-07-12T00:00:00.000Z",
-  };
-}
-
-function invalidJsonResponse(): Response {
-  return new Response("{", {
-    headers: { "content-type": "application/json" },
-    status: 200,
-  });
-}
 
 it("does not publish a reconciliation history load after a later mutation starts", async () => {
   const currentHistory = createHistory("CURRENT");

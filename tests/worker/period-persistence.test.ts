@@ -15,7 +15,7 @@ const neighbor = {
   budgetYen: 90_000,
 };
 
-test("a budget change preserves a concurrent range and a range change preserves a concurrent budget", async (t) => {
+test("partial updates preserve the last committed range or budget", async (t) => {
   const api = await periodApi(t);
   await api.create(period);
   const startDate = period.startDate;

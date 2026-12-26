@@ -2,27 +2,21 @@ import { Deferred, Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import { createDashboardPageController } from "#lib/dashboard/page-controller.svelte.ts";
-import type {
-  PeriodOption,
-  PeriodSummary,
-} from "#lib/dashboard/controller-types.ts";
+import type { PeriodOption } from "#lib/dashboard/controller-types.ts";
 import {
   createSummary,
   jsonResponse,
+  forPeriod,
 } from "./day-entry-controller-test-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const date = "2026-07-12";
 
-function forPeriod(summary: PeriodSummary, periodId: string): PeriodSummary {
-  return { ...summary, periodId };
-}
-
 function createController(options?: {
   readonly loadHistoryEffect?: () => Effect.Effect<void, never>;
 }) {
-  let selectedPeriodId = "period-1";
+  const selectedPeriodId = "period-1";
   let summary = forPeriod(createSummary(0), selectedPeriodId);
   const controller = createDayEntryControllerState({
     getDayEntryEpoch: () => "d".repeat(32),
@@ -43,12 +37,6 @@ function createController(options?: {
     get summary() {
       return summary;
     },
-    setSelectedPeriodId(value: string): void {
-      selectedPeriodId = value;
-    },
-    setSummary(value: PeriodSummary): void {
-      summary = value;
-    },
   };
 }
 
@@ -62,7 +50,6 @@ async function saveAccepted(
 
 describe("day-entry accepted save success", () => {
   it("publishes accepted success and preserves it after success close", async () => {
-    // Given
     const historyFinished = Effect.runSync(Deferred.make<void>());
     const saveResponse = Promise.withResolvers<Response>();
     const loadHistoryEffect = vi.fn(() => Deferred.await(historyFinished));
@@ -75,18 +62,15 @@ describe("day-entry accepted save success", () => {
     controller.modalInputYen = "1200";
     controller.modalMemo = "昼食";
 
-    // When
     controller.submitDayEntry({ date, inputYen: 1_200, memo: "昼食" });
     saveResponse.resolve(
       jsonResponse(forPeriod(createSummary(1_200), "period-1")),
     );
 
-    // Then
     await vi.waitFor(() => expect(loadHistoryEffect).toHaveBeenCalledOnce());
     expect(controller.daySaveSuccess).toEqual({ periodId: "period-1", date });
     expect(controller.modalOpen).toBe(false);
     expect(controller.dayEntryCloseReason).toBe("success");
-    expect(controller.daySaveSuccess).toEqual({ periodId: "period-1", date });
     Effect.runSync(Deferred.succeed(historyFinished, undefined));
   });
 
@@ -124,7 +108,6 @@ describe("day-entry accepted save success", () => {
   ] as const)(
     "clears accepted success on $name",
     async ({ clear, closeReason }) => {
-      // Given
       vi.stubGlobal(
         "fetch",
         vi.fn(() =>
@@ -136,17 +119,14 @@ describe("day-entry accepted save success", () => {
       const { controller } = createController();
       await saveAccepted(controller);
 
-      // When
       clear(controller);
 
-      // Then
       expect(controller.daySaveSuccess).toBeNull();
       expect(controller.dayEntryCloseReason).toBe(closeReason);
     },
   );
 
   it("rejects a delayed success after cancel and reopen", async () => {
-    // Given
     const saveResponse = Promise.withResolvers<Response>();
     vi.stubGlobal(
       "fetch",
@@ -158,7 +138,6 @@ describe("day-entry accepted save success", () => {
     controller.submitDayEntry({ date, inputYen: 1_200, memo: "old" });
     await vi.waitFor(() => expect(controller.modalSaving).toBe(true));
 
-    // When
     controller.closeDayEntry();
     controller.openDayEntry({ date: "2026-07-13" });
     controller.modalInputYen = "900";
@@ -166,7 +145,6 @@ describe("day-entry accepted save success", () => {
       jsonResponse(forPeriod(createSummary(1_200), "period-1")),
     );
 
-    // Then
     await vi.waitFor(() => expect(harness.summary.spentToDateYen).toBe(1_200));
     expect(controller.daySaveSuccess).toBeNull();
     expect(controller.modalOpen).toBe(true);
@@ -175,7 +153,6 @@ describe("day-entry accepted save success", () => {
   });
 
   it("rejects a delayed period A success after selection A to B to A", async () => {
-    // Given
     const periodA: PeriodOption = {
       id: "period-a",
       startDate: date,
@@ -226,7 +203,6 @@ describe("day-entry accepted save success", () => {
       ),
     );
 
-    // When
     controller.handleSelectPeriod({ periodId: periodB.id });
     await vi.waitFor(() =>
       expect(controller.selectedPeriodId).toBe(periodB.id),
@@ -237,7 +213,6 @@ describe("day-entry accepted save success", () => {
       jsonResponse(forPeriod(createSummary(1_200), periodA.id)),
     );
 
-    // Then
     await vi.waitFor(() =>
       expect(controller.selectedPeriodId).toBe(periodA.id),
     );
@@ -246,7 +221,6 @@ describe("day-entry accepted save success", () => {
   });
 
   it("keeps the failed draft open without publishing success", async () => {
-    // Given
     vi.stubGlobal(
       "fetch",
       vi.fn(() =>
@@ -259,10 +233,8 @@ describe("day-entry accepted save success", () => {
     controller.modalInputYen = "1200";
     controller.modalMemo = "昼食";
 
-    // When
     controller.submitDayEntry({ date, inputYen: 1_200, memo: "昼食" });
 
-    // Then
     await vi.waitFor(() => {
       expect(controller.modalError).toBe("failed");
       expect(controller.modalSaving).toBe(false);

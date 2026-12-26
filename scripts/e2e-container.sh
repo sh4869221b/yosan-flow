@@ -9,7 +9,8 @@ case "$engine" in
 esac
 # Pass Playwright options as literal argv, including --shard=1/2 or --shard=2/2.
 # Default local invocation runs the complete suite with the existing single worker.
-node scripts/e2e-container-config.ts >/dev/null
+playwright_image=$(node scripts/e2e-container-config.ts playwrightImage)
+node_image=$(node scripts/e2e-container-config.ts nodeImage)
 mkdir -p .tmp-container-e2e .tmp-container-store
 # Owned, disposable dependencies; never mount or replace host node_modules.
 rm -rf .tmp-container-modules
@@ -21,6 +22,7 @@ record_timing() {
   status=$?
   rm -rf .tmp-container-modules || status=1
   printf '{"stage":"total","startedAt":%s,"completedAt":%s,"status":%s}\n' "$started" "$(date +%s%3N)" "$status" > .tmp-container-e2e/total-timing.json
+  exit "$status"
 }
 measure() {
   local name=$1 start end status
@@ -34,9 +36,6 @@ measure() {
 trap record_timing EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
-node scripts/e2e-container-config.ts > .tmp-container-e2e/config.json
-playwright_image=$(node scripts/e2e-container-config.ts playwrightImage)
-node_image=$(node scripts/e2e-container-config.ts nodeImage)
 mkdir -p .tmp-container-e2e/image-context
 cp tooling/ci/container/Dockerfile tooling/ci/container/fonts.conf tooling/ci/container/font.json .tmp-container-e2e/image-context/
 image_key=$(cat tooling/ci/container/Dockerfile tooling/ci/container/fonts.conf tooling/ci/container/font.json tooling/ci/container/image.json .node-version | sha256sum | cut -d' ' -f1)

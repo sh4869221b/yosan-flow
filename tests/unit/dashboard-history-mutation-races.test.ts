@@ -1,76 +1,32 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import { createHistoryControllerState } from "#lib/dashboard/history-controller-state.svelte.ts";
-import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
-import type { HistoryItem } from "#lib/dashboard/types.ts";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import {
+  captureClientEffects,
+  settled,
+} from "./period-controller-effect-fixture";
+import {
+  createSingleDaySummary,
+  jsonResponse,
+  createHistory,
+} from "./day-entry-controller-test-fixtures";
 
-function createSummary(usedYen: number): PeriodSummary {
-  return {
-    periodId: "period-1",
-    startDate: "2026-07-12",
-    endDate: "2026-07-12",
-    budgetYen: 10_000,
-    status: "active",
-    periodLengthDays: 1,
-    spentToDateYen: usedYen,
-    plannedTotalYen: usedYen,
-    remainingYen: 10_000 - usedYen,
-    overspentYen: 0,
-    todayRecommendedYen: 10_000,
-    varianceFromRecommendationYen: 0,
-    remainingAfterDayYenPreview: 10_000 - usedYen,
-    daysRemaining: 1,
-    foodPace: {
-      status: "on_track",
-      baseDailyYen: 10_000,
-      todayBonusYen: 0,
-      adjustmentYen: 0,
-      totalAdjustmentYen: 0,
-      todayAllowanceYen: 10_000,
-      usedTodayYen: usedYen,
-      todayRemainingYen: 10_000 - usedYen,
-    },
-    dailyRows: [
-      {
-        date: "2026-07-12",
-        label: "today",
-        usedYen,
-        isRecorded: usedYen > 0,
-        recommendedYen: 10_000,
-      },
-    ],
-  };
-}
-
-function createHistory(id: string, inputYen: number): HistoryItem {
-  return {
-    id,
-    date: "2026-07-12",
-    operationType: "add",
-    inputYen,
-    beforeTotalYen: 0,
-    afterTotalYen: inputYen,
-    memo: id,
-    createdAt: "2026-07-12T00:00:00.000Z",
-  };
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "content-type": "application/json" },
-    status,
-  });
-}
+const executions = captureClientEffects();
 
 describe("dashboard history mutation races", () => {
   it("does not let add reconciliation overwrite a later history mutation", async () => {
-    const staleSummary = createSummary(2_000);
-    const editedSummary = createSummary(1_000);
+    const staleSummary = createSingleDaySummary(
+      "period-1",
+      "2026-07-12",
+      2_000,
+    );
+    const editedSummary = createSingleDaySummary(
+      "period-1",
+      "2026-07-12",
+      1_000,
+    );
     const staleRefresh = Promise.withResolvers<Response>();
     const originalHistory = createHistory("history-1", 2_000);
     const editedHistory = createHistory("history-1", 1_000);
@@ -96,7 +52,7 @@ describe("dashboard history mutation races", () => {
       throw new Error(`Unexpected fetch: ${method} ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
-    let summary = createSummary(0);
+    let summary = createSingleDaySummary("period-1", "2026-07-12", 0);
     const dayEntryControllerRef: {
       current: ReturnType<typeof createDayEntryControllerState> | null;
     } = { current: null };
@@ -131,21 +87,20 @@ describe("dashboard history mutation races", () => {
     await vi.waitFor(() =>
       expect(historyController.histories).toEqual([originalHistory]),
     );
-    historyController.updateHistory({
+    await historyController.updateHistory({
       historyId: "history-1",
       inputYen: 1_000,
       memo: "edited",
     });
-    await vi.waitFor(() => expect(summary).toEqual(editedSummary));
+    expect(summary).toEqual(editedSummary);
 
     staleRefresh.resolve(jsonResponse(staleSummary));
-    await vi.waitFor(() =>
-      expect(
-        fetchMock.mock.calls.filter(([input]) =>
-          String(input).endsWith("/history"),
-        ),
-      ).toHaveLength(2),
-    );
+    await settled(executions[0]);
+    expect(
+      fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith("/history"),
+      ),
+    ).toHaveLength(2);
 
     expect(summary).toEqual(editedSummary);
     expect(dayEntryController.selectedRow?.usedYen).toBe(1_000);
@@ -160,7 +115,7 @@ describe("dashboard history mutation races", () => {
       .mockImplementationOnce(() => staleLoad.promise)
       .mockResolvedValueOnce(
         jsonResponse({
-          summary: createSummary(1_000),
+          summary: createSingleDaySummary("period-1", "2026-07-12", 1_000),
           histories: [editedHistory],
         }),
       );
@@ -176,14 +131,12 @@ describe("dashboard history mutation races", () => {
       controller.loadHistoryEffect("2026-07-12"),
     );
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    controller.updateHistory({
+    await controller.updateHistory({
       historyId: "history-1",
       inputYen: 1_000,
       memo: "edited",
     });
-    await vi.waitFor(() =>
-      expect(controller.histories).toEqual([editedHistory]),
-    );
+    expect(controller.histories).toEqual([editedHistory]);
     staleLoad.resolve(jsonResponse({ histories: [oldHistory] }));
     await loading;
 
@@ -209,7 +162,7 @@ describe("dashboard history mutation races", () => {
       setSummary,
     });
 
-    controller.updateHistory({
+    const mutation = controller.updateHistory({
       historyId: "period-a-history",
       inputYen: 1_000,
       memo: "period A",
@@ -223,11 +176,12 @@ describe("dashboard history mutation races", () => {
 
     mutationResponse.resolve(
       jsonResponse({
-        summary: { ...createSummary(1_000), periodId: "period-a" },
+        summary: createSingleDaySummary("period-a", "2026-07-12", 1_000),
         histories: [periodAHistory],
       }),
     );
-    await vi.waitFor(() => expect(controller.historyMutatingId).toBeNull());
+    await mutation;
+    expect(controller.historyMutatingId).toBeNull();
     periodBHistoryResponse.resolve(
       jsonResponse({ histories: [periodBHistory] }),
     );

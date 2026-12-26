@@ -83,12 +83,7 @@ export function createDayEntryControllerState(
   });
 
   const modalPreview = $derived(
-    getModalPreview(
-      dependencies.getSummary(),
-      selectedRow,
-      modalInputValue,
-      "add",
-    ),
+    getModalPreview(dependencies.getSummary(), selectedRow, modalInputValue),
   );
   const modalRemainingRows = $derived(
     getModalRemainingRows(dependencies.getSummary(), selectedDate),

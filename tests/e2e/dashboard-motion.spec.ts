@@ -4,7 +4,11 @@ import {
   saveDayEntrySuccessfully,
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
-import { getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
+import {
+  getBaseUrl,
+  waitForDashboardReady,
+  expectNoHorizontalOverflow,
+} from "./dashboard-shared";
 import {
   gotoTarget,
   proposeBoundaryChange,
@@ -71,11 +75,7 @@ for (const width of [375, 1280]) {
       if (reducedMotion === "reduce") {
         await expect(action).toHaveCSS("transition-property", "none");
       }
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
+      await expectNoHorizontalOverflow(page);
     });
   }
 }

@@ -10,6 +10,7 @@ import {
   getCurrentJstDate,
   resetTestData,
   waitForDashboardReady,
+  expectNoHorizontalOverflow,
 } from "./dashboard-shared";
 import { openCreateAdvancedSettings } from "./create-advanced-helpers";
 
@@ -101,11 +102,7 @@ for (const width of [320, 375, 1280]) {
           ),
       ).toBeGreaterThanOrEqual(12);
     }
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoHorizontalOverflow(page);
     await todayDay.press("ArrowRight");
     await expect(
       page.getByTestId(`calendar-day-${addDays(today, 1)}`),

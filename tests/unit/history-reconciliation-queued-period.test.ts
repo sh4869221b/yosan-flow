@@ -8,27 +8,16 @@ import { createPeriodSummaryRequestTracker } from "#lib/dashboard/period-summary
 import { createPeriodSummaryRevision } from "#lib/dashboard/period-summary-revision.ts";
 import { fetchJsonEffect } from "#lib/dashboard/fetch-json.ts";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
-import type { HistoryItem, HistoryResponse } from "#lib/dashboard/types.ts";
+import type { HistoryResponse } from "#lib/dashboard/types.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistory,
+  invalidJsonResponse,
 } from "./day-entry-controller-test-fixtures";
 import { ControlledScheduler } from "./helpers/controlled-scheduler";
 
 afterEach(() => vi.unstubAllGlobals());
-
-function createHistory(id: string): HistoryItem {
-  return {
-    id,
-    date: "2026-07-12",
-    operationType: "add",
-    inputYen: 500,
-    beforeTotalYen: 0,
-    afterTotalYen: 500,
-    memo: id,
-    createdAt: "2026-07-12T00:00:00.000Z",
-  };
-}
 
 it("recovers histories after a pre-queued period mutation settles", async () => {
   const previousHistory = createHistory("PRE_MUTATION");
@@ -100,7 +89,6 @@ it("recovers histories after a pre-queued period mutation settles", async () => 
       previousId: "period-1",
       nextId: "period-2",
       requestSequence: 1,
-      selectedPeriodId: "period-1",
       previousRevision: revision.get("period-1"),
       nextRevision: revision.get("period-2"),
     },
@@ -139,12 +127,7 @@ it("recovers histories after a pre-queued period mutation settles", async () => 
   scheduler.step();
   expect(requests).toEqual(["DELETE"]);
 
-  historyMutationResponse.resolve(
-    new Response("{", {
-      headers: { "content-type": "application/json" },
-      status: 200,
-    }),
-  );
+  historyMutationResponse.resolve(invalidJsonResponse());
   for (let index = 0; index < 12 && requests.length < 3; index += 1) {
     await Promise.resolve();
     scheduler.step();

@@ -1,5 +1,10 @@
 import { openCreateAdvancedSettings } from "./create-advanced-helpers";
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Page,
+  type APIRequestContext,
+} from "@playwright/test";
 import { seedPeriod } from "./helpers/db";
 import {
   addDays,
@@ -79,10 +84,10 @@ test("keeps empty and additional create bodies reachable", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("keeps the selected summary while a failed selection is reported at the shell", async ({
-  page,
-  request,
-}) => {
+async function openShellPeriodPair(
+  page: Page,
+  request: APIRequestContext,
+): Promise<void> {
   const today = getCurrentJstDate();
   await seedPeriod(request, getBaseUrl(), {
     periodId: "p-shell-current",
@@ -98,29 +103,25 @@ test("keeps the selected summary while a failed selection is reported at the she
   });
   await page.goto(`${getBaseUrl()}/?periodId=p-shell-current`);
   await waitForDashboardReady(page);
+}
+
+test("keeps the selected summary while a failed selection is reported at the shell", async ({
+  page,
+  request,
+}) => {
+  await openShellPeriodPair(page, request);
   const retryBarrier = Promise.withResolvers<void>();
   let futureGetCount = 0;
   const futureUrl = `${getBaseUrl()}/api/periods/p-shell-future`;
   await page.route(futureUrl, async (route) => {
     expect(route.request().method()).toBe("GET");
     futureGetCount += 1;
-    if (futureGetCount === 2) {
-      await retryBarrier.promise;
-      await route.fulfill({
-        status: 503,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: {
-            code: "TEMPORARY_FAILURE",
-            message: "再取得に失敗しました。",
-          },
-        }),
-      });
-      return;
-    }
     if (futureGetCount > 2) {
       await route.continue();
       return;
+    }
+    if (futureGetCount === 2) {
+      await retryBarrier.promise;
     }
     await route.fulfill({
       status: 503,
@@ -170,21 +171,7 @@ test("keeps the current draft while an exact period GET is loading", async ({
   page,
   request,
 }) => {
-  const today = getCurrentJstDate();
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-shell-current",
-    startDate: today,
-    endDate: addDays(today, 29),
-    budgetYen: 120000,
-  });
-  await seedPeriod(request, getBaseUrl(), {
-    periodId: "p-shell-future",
-    startDate: addDays(today, 30),
-    endDate: addDays(today, 59),
-    budgetYen: 90000,
-  });
-  await page.goto(`${getBaseUrl()}/?periodId=p-shell-current`);
-  await waitForDashboardReady(page);
+  await openShellPeriodPair(page, request);
   await page.getByText("期間の日付や予算を変更する").click();
   await page.getByLabel("期間予算 (円)").fill("130000");
 

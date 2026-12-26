@@ -10,6 +10,7 @@ import {
   getBaseUrl,
   resetTestData,
   waitForDashboardReady,
+  expectNoHorizontalOverflow,
 } from "./dashboard-shared";
 import {
   holdResponse,
@@ -354,11 +355,7 @@ for (const viewport of [
     await form.screenshot({
       path: `test-results/range-settings-${viewport.width === 1280 ? "desktop" : viewport.width === 375 ? "mobile" : "320"}.png`,
     });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoHorizontalOverflow(page);
     const updated = waitForUpdate(page, 200, url);
     await end.press("Enter");
     await updated;

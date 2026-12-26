@@ -1,12 +1,4 @@
-export class PeriodNotFoundError extends Error {
-  // fallow-ignore-next-line unused-class-member -- Read dynamically by effect/result.ts for the stable API error contract.
-  readonly code = "PERIOD_NOT_FOUND";
-
-  constructor(periodId: string) {
-    super(`Period not found: ${periodId}`);
-    this.name = "PeriodNotFoundError";
-  }
-}
+export { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
 
 export class DateOutOfPeriodError extends Error {
   // fallow-ignore-next-line unused-class-member -- Read dynamically by effect/result.ts for the stable API error contract.

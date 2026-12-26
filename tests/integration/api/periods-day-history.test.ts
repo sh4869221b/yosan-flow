@@ -70,15 +70,11 @@ describe("period day and history APIs", () => {
     expect(historyResponse.status).toBe(200);
     expect(historyResponse.headers.get("cache-control")).toBe("no-store");
     const historyBody = await historyResponse.json();
-    expect(historyBody).toHaveProperty("histories.length", 2);
     expect(historyBody).toMatchObject({
-      histories: expect.arrayContaining([
-        expect.objectContaining({
-          operationType: "overwrite",
-          afterTotalYen: 3000,
-        }),
-        expect.objectContaining({ operationType: "add", afterTotalYen: 1000 }),
-      ]),
+      histories: [
+        { operationType: "overwrite", afterTotalYen: 3000 },
+        { operationType: "add", afterTotalYen: 1000 },
+      ],
     });
 
     const missingHistoryResponse = await callRoute(fixture.getHistory, {
@@ -143,19 +139,15 @@ describe("period day and history APIs", () => {
     expect(patchResponse.status).toBe(200);
     await expect(patchResponse.json()).resolves.toMatchObject({
       summary: { plannedTotalYen: 3500 },
-      histories: expect.arrayContaining([
-        expect.objectContaining({
+      histories: [
+        { inputYen: 2000, beforeTotalYen: 1500, afterTotalYen: 3500 },
+        {
           id: firstHistoryId,
           inputYen: 1500,
           afterTotalYen: 1500,
           memo: "edited",
-        }),
-        expect.objectContaining({
-          inputYen: 2000,
-          beforeTotalYen: 1500,
-          afterTotalYen: 3500,
-        }),
-      ]),
+        },
+      ],
     });
 
     const deleteResponse = await callRoute(fixture.mutateHistory.DELETE, {

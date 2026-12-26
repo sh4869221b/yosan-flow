@@ -54,7 +54,6 @@ export function createHistoryMutationTracker(dependencies: Dependencies) {
     ownsPeriod(periodId: string, sequence: number): boolean {
       return (
         sequence === mutations.get(periodId)?.sequence &&
-        sequence === latestSequences.get(periodId) &&
         dependencies.getSelectedPeriodId() === periodId
       );
     },

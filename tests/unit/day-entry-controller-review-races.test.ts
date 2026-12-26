@@ -1,14 +1,18 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDayEntryControllerState } from "#lib/dashboard/day-entry-controller-state.svelte.ts";
 import {
   createSummary,
   jsonResponse,
+  createHistoryStub,
 } from "./day-entry-controller-test-fixtures";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import {
+  captureClientEffects,
+  settled,
+} from "./period-controller-effect-fixture";
+
+const executions = captureClientEffects();
 
 describe("day-entry controller review races", () => {
   it("keeps the fullest concurrent summary when reconciliation fails", async () => {
@@ -27,12 +31,7 @@ describe("day-entry controller review races", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },
@@ -61,7 +60,8 @@ describe("day-entry controller review races", () => {
       cache: "no-store",
       signal: expect.any(AbortSignal),
     });
-    await vi.waitFor(() => expect(summary).toEqual(combinedSummary));
+    await settled(Promise.all(executions));
+    expect(summary).toEqual(combinedSummary);
     expect(summary.dailyRows).toEqual([
       expect.objectContaining({ date: "2026-07-12", usedYen: 2_000 }),
       expect.objectContaining({ date: "2026-07-13", usedYen: 3_000 }),
@@ -104,23 +104,27 @@ describe("day-entry controller review races", () => {
     controller.modalInputYen = "3000";
     saveResponse.resolve(jsonResponse(createSummary(2_000)));
 
-    await vi.waitFor(() => expect(loadHistoryEffect).toHaveBeenCalledTimes(1));
+    await settled(executions[0]);
+    expect(loadHistoryEffect).toHaveBeenCalledTimes(1);
     expect(controller.modalOpen).toBe(true);
     expect(controller.selectedRow?.usedYen).toBe(2_000);
     expect(controller.modalInputYen).toBe("3000");
   });
 
-  it("does not refresh an old date after summary reconciliation", async () => {
-    // Given
-    const summary = createSummary(2_000);
+  it("reconciles the newly selected date without refreshing the old history or losing the draft", async () => {
+    let summary = createSummary(0, 20);
+    const savedSummary = createSummary(10, 20);
+    const refreshedSummary = createSummary(10, 50);
     const refreshResponse = Promise.withResolvers<Response>();
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(summary))
+      .mockResolvedValueOnce(jsonResponse(savedSummary))
       .mockImplementationOnce(() => refreshResponse.promise);
     vi.stubGlobal("fetch", fetchMock);
     const loadHistoryEffect = vi.fn(() => Effect.void);
-    const setSummary = vi.fn();
+    const setSummary = vi.fn((nextSummary: typeof summary) => {
+      summary = nextSummary;
+    });
     const controller = createDayEntryControllerState({
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
@@ -136,18 +140,27 @@ describe("day-entry controller review races", () => {
     controller.openDayEntry({ date: "2026-07-12" });
     controller.submitDayEntry({
       date: "2026-07-12",
-      inputYen: 2_000,
+      inputYen: 10,
       memo: "old date",
     });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
-    // When
     controller.openDayEntry({ date: "2026-07-13" });
-    refreshResponse.resolve(jsonResponse(summary));
+    controller.modalInputYen = "5";
+    controller.modalMemo = "new date draft";
+    expect(controller.selectedRow?.usedYen).toBe(20);
+    refreshResponse.resolve(jsonResponse(refreshedSummary));
 
-    // Then
-    await vi.waitFor(() => expect(setSummary).toHaveBeenCalledOnce());
-    expect(setSummary).toHaveBeenCalledWith(summary);
+    await settled(executions[0]);
+    expect(setSummary).toHaveBeenCalledTimes(2);
+    expect(summary).toEqual(refreshedSummary);
+    expect(controller.selectedDate).toBe("2026-07-13");
+    expect(controller.selectedRow?.usedYen).toBe(50);
+    expect(controller.modalOpen).toBe(true);
+    expect(controller.modalInputYen).toBe("5");
+    expect(controller.modalMemo).toBe("new date draft");
+    expect(controller.modalPreviewAfterYen).toBe(55);
+    expect(controller.modalPreviewRemainingYen).toBe(9_935);
     expect(loadHistoryEffect).not.toHaveBeenCalled();
   });
 
@@ -167,12 +180,7 @@ describe("day-entry controller review races", () => {
       getDayEntryEpoch: () => "d".repeat(32),
       getSelectedPeriodId: () => "period-1",
       getSummary: () => summary,
-      historyController: {
-        getMutationSequence: () => 0,
-        loadHistory: vi.fn(),
-        loadHistoryEffect: () => Effect.void,
-        resetHistories: vi.fn(),
-      },
+      historyController: createHistoryStub(),
       setSummary: (nextSummary) => {
         summary = nextSummary;
       },
@@ -192,11 +200,13 @@ describe("day-entry controller review races", () => {
       memo: "second",
     });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
-    await vi.waitFor(() => expect(summary).toEqual(secondSummary));
+    await settled(executions[1]);
+    expect(summary).toEqual(secondSummary);
 
     firstRefresh.resolve(jsonResponse(firstSummary));
 
-    await vi.waitFor(() => expect(summary).toEqual(secondSummary));
+    await settled(executions[0]);
+    expect(summary).toEqual(secondSummary);
   });
 
   it("does not apply save state after the selected period changes", async () => {
@@ -238,7 +248,8 @@ describe("day-entry controller review races", () => {
     summary = periodTwoSummary;
     saveResponse.resolve(jsonResponse(createSummary(2_000)));
 
-    await vi.waitFor(() => expect(summary).toEqual(periodTwoSummary));
+    await settled(executions[0]);
+    expect(summary).toEqual(periodTwoSummary);
     expect(loadHistoryEffect).not.toHaveBeenCalled();
   });
 });

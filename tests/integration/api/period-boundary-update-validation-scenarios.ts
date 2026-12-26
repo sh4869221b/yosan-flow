@@ -4,7 +4,9 @@ import {
   NOW,
   SUCCESSOR_ID,
   TARGET_ID,
+  UNCHANGED_PERIODS,
   UPDATE_REQUEST,
+  UPDATE_CONFLICT,
   addSuccessorEntry,
   createD1BoundaryHarness,
   gapSuccessorRows,
@@ -20,12 +22,6 @@ import { createFixture } from "./periods-fixture";
 const INVALID_BODY = {
   error: { code: "INVALID_BODY", message: "リクエスト JSON が不正です。" },
 } as const;
-const UPDATE_CONFLICT = {
-  error: {
-    code: "PERIOD_UPDATE_CONFLICT",
-    message: "確認後に予算期間が変更されたため、もう一度操作してください。",
-  },
-} as const;
 
 async function createLinkedPeriodPreview() {
   const fixture = createFixture(NOW);
@@ -36,26 +32,29 @@ async function createLinkedPeriodPreview() {
   return { fixture, preview };
 }
 
+async function expectBoundaryConflict(
+  fixture: ReturnType<typeof createFixture>,
+  response: Response,
+) {
+  expect(response.status).toBe(409);
+  await expect(response.json()).resolves.toEqual(UPDATE_CONFLICT);
+  expect(await readPeriods(fixture)).toMatchObject(UNCHANGED_PERIODS);
+}
+
 describe("linked period boundary validation", () => {
   it.each([
     ["missing fields", { editedPeriodId: TARGET_ID }],
     ["invalid sides", { editedPeriodId: TARGET_ID, previous: {}, next: {} }],
     ["boolean-only", true],
   ])("rejects malformed confirmation: %s", async (_label, confirmation) => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
 
-    // When
     const response = await put(fixture, { ...UPDATE_REQUEST, confirmation });
 
-    // Then
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual(INVALID_BODY);
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20" },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21" },
-    ]);
+    expect(await readPeriods(fixture)).toMatchObject(UNCHANGED_PERIODS);
   });
 
   it("rejects obsolete side names", async () => {
@@ -73,14 +72,11 @@ describe("linked period boundary validation", () => {
   });
 
   it("rejects invalid JSON as the existing INVALID_BODY response", async () => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
 
-    // When
     const response = await putRaw(fixture, "{not-json");
 
-    // Then
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual(INVALID_BODY);
   });
@@ -99,10 +95,8 @@ describe("linked period boundary validation", () => {
   );
 
   it("rejects extra and tampered proposal fields without writing", async () => {
-    // Given
     const { fixture, preview } = await createLinkedPeriodPreview();
 
-    // When
     const extraResponse = await put(fixture, {
       ...UPDATE_REQUEST,
       confirmation: { ...preview.proposal, extra: "drift" },
@@ -121,52 +115,35 @@ describe("linked period boundary validation", () => {
       },
     });
 
-    // Then
     expect(extraResponse.status).toBe(400);
     await expect(extraResponse.json()).resolves.toEqual(INVALID_BODY);
-    expect(tamperedResponse.status).toBe(409);
-    await expect(tamperedResponse.json()).resolves.toEqual(UPDATE_CONFLICT);
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20" },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21" },
-    ]);
+    await expectBoundaryConflict(fixture, tamperedResponse);
   });
 
   it("never falls through to ordinary update when confirmation becomes ordinary", async () => {
-    // Given
     const { fixture, preview } = await createLinkedPeriodPreview();
 
-    // When
     const response = await put(fixture, {
       ...UPDATE_REQUEST,
-      endDate: "2026-07-19",
+      endDate: "2026-07-20",
       confirmation: preview.proposal,
     });
 
-    // Then
-    expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual(UPDATE_CONFLICT);
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20", budgetYen: 100_000 },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21", budgetYen: 80_000 },
-    ]);
+    await expectBoundaryConflict(fixture, response);
   });
 
   it("rejects multiple successors and invalid derived ranges with exact errors", async () => {
-    // Given
     const multiple = createD1BoundaryHarness({
       periods: multipleSuccessorRows,
     });
     const invalidRange = createD1BoundaryHarness();
 
-    // When
     const multipleResponse = await multiple.put(UPDATE_REQUEST);
     const invalidRangeResponse = await invalidRange.put({
       ...UPDATE_REQUEST,
       endDate: "2026-08-19",
     });
 
-    // Then
     expect(multipleResponse.status).toBe(409);
     await expect(multipleResponse.json()).resolves.toEqual({
       error: {
@@ -215,15 +192,12 @@ describe("linked period boundary validation", () => {
   });
 
   it("rejects displaced successor data before returning a proposal", async () => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
     expect((await addSuccessorEntry(fixture)).status).toBe(200);
 
-    // When
     const response = await put(fixture, UPDATE_REQUEST);
 
-    // Then
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: {
@@ -232,38 +206,25 @@ describe("linked period boundary validation", () => {
           "期間外に出る日次データが存在するため、この変更は適用できません。",
       },
     });
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20" },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21" },
-    ]);
+    expect(await readPeriods(fixture)).toMatchObject(UNCHANGED_PERIODS);
   });
 
   it("rejects confirm-time successor data atomically", async () => {
-    // Given
     const { fixture, preview } = await createLinkedPeriodPreview();
     expect((await addSuccessorEntry(fixture)).status).toBe(200);
 
-    // When
     const response = await put(fixture, {
       ...UPDATE_REQUEST,
       confirmation: preview.proposal,
     });
 
-    // Then
-    expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual(UPDATE_CONFLICT);
-    expect(await readPeriods(fixture)).toMatchObject([
-      { id: TARGET_ID, endDate: "2026-07-20" },
-      { id: SUCCESSOR_ID, startDate: "2026-07-21" },
-    ]);
+    await expectBoundaryConflict(fixture, response);
   });
 
   it("keeps ordinary updates on the direct summary contract", async () => {
-    // Given
     const fixture = createFixture(NOW);
     await seedLinkedPeriods(fixture);
 
-    // When
     const budgetResponse = await put(fixture, {
       startDate: "2026-06-21",
       endDate: "2026-07-20",
@@ -275,7 +236,6 @@ describe("linked period boundary validation", () => {
       budgetYen: 111_000,
     });
 
-    // Then
     expect(budgetResponse.status).toBe(200);
     await expect(budgetResponse.json()).resolves.toMatchObject({
       periodId: TARGET_ID,
@@ -288,8 +248,7 @@ describe("linked period boundary validation", () => {
     });
   });
 
-  it("keeps shortening, non-overlap, and no-successor requests off the proposal path", async () => {
-    // Given
+  it("proposes linked shortening, rejects a broken link and updates a standalone period", async () => {
     const linked = createFixture(NOW);
     await seedLinkedPeriods(linked);
     const gap = createD1BoundaryHarness({
@@ -305,7 +264,6 @@ describe("linked period boundary validation", () => {
       }),
     );
 
-    // When
     const shortening = await put(linked, {
       ...UPDATE_REQUEST,
       endDate: "2026-07-19",
@@ -316,20 +274,17 @@ describe("linked period boundary validation", () => {
     });
     const noSuccessor = await put(standalone, UPDATE_REQUEST);
 
-    // Then
     expect(shortening.status).toBe(409);
     expect(
       Object.keys(((await shortening.json()) as PreviewBody).proposal).sort(),
     ).toEqual(["editedPeriodId", "next", "previous"]);
-    for (const response of [nonOverlap]) {
-      expect(response.status).toBe(400);
-      await expect(response.json()).resolves.toEqual({
-        error: {
-          code: "PERIOD_CONTINUITY_VIOLATION",
-          message: "前後の予算期間との連続性が不正です。",
-        },
-      });
-    }
+    expect(nonOverlap.status).toBe(400);
+    await expect(nonOverlap.json()).resolves.toEqual({
+      error: {
+        code: "PERIOD_CONTINUITY_VIOLATION",
+        message: "前後の予算期間との連続性が不正です。",
+      },
+    });
     expect(noSuccessor.status).toBe(200);
     await expect(noSuccessor.json()).resolves.toMatchObject({
       periodId: TARGET_ID,

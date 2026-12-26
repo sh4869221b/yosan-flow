@@ -1,3 +1,4 @@
+import { waitForResponse } from "./period-operation-state-helpers";
 import {
   expect,
   test,
@@ -68,15 +69,6 @@ export async function seedCurrentPeriod(
   };
 }
 
-export function isExactDayEntryAddResponse(
-  response: Response,
-  expectedUrl: string,
-): boolean {
-  return (
-    response.request().method() === "POST" && response.url() === expectedUrl
-  );
-}
-
 export async function openDayEntryAndWaitForHistory({
   page,
   periodId,
@@ -88,10 +80,7 @@ export async function openDayEntryAndWaitForHistory({
 
   const historyPath = `/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(date)}/history`;
   const expectedUrl = new URL(historyPath, page.url()).href;
-  const historyResponse = page.waitForResponse(
-    (candidate) =>
-      candidate.request().method() === "GET" && candidate.url() === expectedUrl,
-  );
+  const historyResponse = waitForResponse(page, expectedUrl, "GET");
   await dayButton.click();
 
   const modal = page.getByTestId("day-entry-modal");
@@ -116,9 +105,7 @@ export async function clickSaveAndWaitForDayEntryAddResponse({
   const addPath = `/api/periods/${encodeURIComponent(periodId)}/days/${encodeURIComponent(date)}/add`;
   const expectedUrl = new URL(addPath, page.url()).href;
   const [response] = await Promise.all([
-    page.waitForResponse((candidate) =>
-      isExactDayEntryAddResponse(candidate, expectedUrl),
-    ),
+    waitForResponse(page, expectedUrl, "POST"),
     modal.getByRole("button", { name: "支出を追加" }).click(),
   ]);
   return response;

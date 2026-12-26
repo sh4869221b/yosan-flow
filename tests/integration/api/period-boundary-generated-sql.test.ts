@@ -1,10 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-  createD1BudgetPeriodRepository,
-  createInMemoryBudgetPeriodRepository,
-} from "#lib/server/db/budget-period-repository.ts";
+import { createD1BudgetPeriodRepository } from "#lib/server/db/budget-period-repository.ts";
 import { runApiEffect } from "#lib/server/effect/runtime.ts";
 import { createPeriodAwareD1Fake } from "../helpers/period-d1-fake";
 
@@ -14,20 +10,8 @@ import {
   malformedCommand,
   toD1Row,
   earlierBoundary,
+  readPair,
 } from "./period-boundary-sql-fixture";
-
-async function readPair(
-  repository: ReturnType<typeof createInMemoryBudgetPeriodRepository>,
-) {
-  const currentTarget = await Effect.runPromise(repository.findById(target.id));
-  const currentSuccessor = await Effect.runPromise(
-    repository.findById(successor.id),
-  );
-  if (!currentTarget || !currentSuccessor) {
-    throw new Error("generated SQL fixture lost its linked period pair");
-  }
-  return [currentTarget, currentSuccessor] as const;
-}
 
 function quoteSql(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
@@ -65,27 +49,6 @@ function executeGeneratedSql(sql: string, payload: string, setup = "") {
 }
 
 describe("linked boundary generated SQL", () => {
-  it("rejects a noncanonical calendar date at the D1 persistence gate", async () => {
-    // Given a linked pair and February 30 in the proposed target range
-    const repository = createD1BudgetPeriodRepository({
-      db: createPeriodAwareD1Fake([], {
-        periods: [target, successor].map(toD1Row),
-      }),
-    });
-    const before = await readPair(repository);
-
-    // When the linked-boundary command reaches the persistence gate
-    const failure = runApiEffect(
-      repository.updateLinkedBoundary(malformedCommand),
-    );
-
-    // Then it returns a typed conflict and preserves both records
-    await expect(failure).rejects.toMatchObject({
-      code: "PERIOD_UPDATE_CONFLICT",
-    });
-    await expect(readPair(repository)).resolves.toEqual(before);
-  });
-
   it("executes the earlier boundary atomically and rejects displaced data in real SQLite", async () => {
     const statements: string[] = [];
     const captures: {
@@ -158,9 +121,11 @@ describe("linked boundary generated SQL", () => {
         },
       }),
     });
+    const before = await readPair(repository);
     await expect(
       runApiEffect(repository.updateLinkedBoundary(malformedCommand)),
     ).rejects.toMatchObject({ code: "PERIOD_UPDATE_CONFLICT" });
+    await expect(readPair(repository)).resolves.toEqual(before);
     const captured = captures[0];
     const payload = captured?.args[0];
     if (!captured || typeof payload !== "string") {

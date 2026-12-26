@@ -7,6 +7,7 @@ import {
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
 import {
+  expectResponsiveSheet,
   getBaseUrl,
   waitForDashboardReady,
   waitForSurfaceAnimations,
@@ -30,41 +31,7 @@ test("fits and scrolls the entry sheet across viewport sizes", async ({
 
   await waitForSurfaceAnimations(modal);
   await page.screenshot({ path: testInfo.outputPath("entry-390.png") });
-  for (const width of [375, 760, 761, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await waitForSurfaceAnimations(modal);
-    const bounds = await modal.boundingBox();
-    expect(bounds).not.toBeNull();
-    if (!bounds) throw new Error("Missing entry sheet");
-    if (width <= 760) {
-      expect(bounds.x).toBeCloseTo(0, 0);
-      expect(bounds.width).toBeCloseTo(width, 0);
-      expect(bounds.y + bounds.height).toBeCloseTo(844, 0);
-    } else {
-      expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
-      expect(bounds.y + bounds.height / 2).toBeCloseTo(422, 0);
-    }
-  }
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await waitForSurfaceAnimations(modal);
-  expect(
-    await modal.evaluate(
-      (element) => element.scrollHeight > element.clientHeight,
-    ),
-  ).toBe(true);
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <= innerWidth &&
-        document.body.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  expect(
-    await modal.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
+  await expectResponsiveSheet(page, modal);
   const title = modal.getByRole("heading", {
     name: `日次入力 対象日: ${todayDate}`,
   });

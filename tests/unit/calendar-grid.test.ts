@@ -77,15 +77,12 @@ describe("buildMonths", () => {
     const months = buildMonths("2026-05-01", "2026-05-03");
     expect(months).toHaveLength(1);
     expect(months[0].key).toBe("2026-05");
-    expect(months[0].label).toContain("5");
-    expect(months[0].label).toContain("2026");
   });
 
   it("pads the first week with null cells for days before the start", () => {
     // 2026-05-01 is a Friday (UTCDay = 5)
     const months = buildMonths("2026-05-01", "2026-05-01");
     const week = months[0].weeks[0];
-    // Friday is index 5, so 5 null cells before the date
     expect(week.slice(0, 5)).toEqual([null, null, null, null, null]);
     expect(week[5]).toBe("2026-05-01");
     expect(week[6]).toBeNull();
@@ -95,11 +92,7 @@ describe("buildMonths", () => {
     // 2026-05-04 is a Monday (UTCDay = 1)
     const months = buildMonths("2026-05-04", "2026-05-04");
     const week = months[0].weeks[0];
-    // Monday is index 1, so 1 null cell before
-    expect(week[0]).toBeNull();
-    expect(week[1]).toBe("2026-05-04");
-    // Remaining cells should be null
-    expect(week.slice(2).every((c) => c === null)).toBe(true);
+    expect(week).toEqual([null, "2026-05-04", null, null, null, null, null]);
   });
 
   it("splits a cross-month range with all dates in each month", () => {
@@ -118,13 +111,11 @@ describe("buildMonths", () => {
     expect(mayDates).toEqual(["2026-05-01", "2026-05-02", "2026-05-03"]);
   });
 
-  it("handles a full month starting on Sunday", () => {
+  it("starts a one-day range on Sunday without padding before it", () => {
     // 2026-02-01 is a Sunday (UTCDay = 0)
     const months = buildMonths("2026-02-01", "2026-02-01");
     const week = months[0].weeks[0];
-    expect(week[0]).toBe("2026-02-01");
-    // No leading null cells
-    expect(week.slice(1).every((c) => c === null)).toBe(true);
+    expect(week).toEqual(["2026-02-01", null, null, null, null, null, null]);
   });
 
   it("handles a range that spans three months", () => {
@@ -147,11 +138,9 @@ describe("buildMonths", () => {
 
   it("produces weeks of exactly 7 cells each", () => {
     const months = buildMonths("2026-04-01", "2026-04-30");
-    for (const month of months) {
-      for (const week of month.weeks) {
-        expect(week).toHaveLength(7);
-      }
-    }
+    expect(
+      months.flatMap((month) => month.weeks.map((week) => week.length)),
+    ).toEqual([7, 7, 7, 7, 7]);
   });
 
   it("formats month labels in Japanese", () => {

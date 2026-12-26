@@ -120,10 +120,7 @@
     padding: 1.15rem 1.45rem;
   }
 
-  .today-pace p + p {
-    border-left: 1px solid var(--border);
-  }
-
+  .today-pace p + p,
   .pace-details p + p {
     border-left: 1px solid var(--border);
   }

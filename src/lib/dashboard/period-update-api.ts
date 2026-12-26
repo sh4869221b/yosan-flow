@@ -1,44 +1,14 @@
 import { Effect } from "effect";
 import { isReadonlyObject, isString } from "effect/Predicate";
 import type { PeriodSummary } from "#lib/dashboard/controller-types.ts";
+import type {
+  PeriodBoundaryAfter,
+  PeriodBoundaryUpdateProposal,
+  PeriodSnapshot,
+  PeriodUpdateRequest,
+} from "#lib/server/services/period-update/period-update-types.ts";
 
-type PeriodStatus = "active" | "closed";
-
-type PeriodSnapshot = {
-  readonly id: string;
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly budgetYen: number;
-  readonly status: PeriodStatus;
-  readonly predecessorPeriodId: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-};
-
-type PeriodBoundaryAfter = {
-  readonly id: string;
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly budgetYen: number;
-};
-
-export type PeriodBoundaryUpdateProposal = {
-  readonly editedPeriodId: string;
-  readonly previous: {
-    readonly before: PeriodSnapshot;
-    readonly after: PeriodBoundaryAfter;
-  };
-  readonly next: {
-    readonly before: PeriodSnapshot;
-    readonly after: PeriodBoundaryAfter;
-  };
-};
-
-export type PeriodUpdateRequest = {
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly budgetYen?: number;
-};
+export type { PeriodBoundaryUpdateProposal, PeriodUpdateRequest };
 
 export type PeriodUpdateConfirmationRequest = PeriodUpdateRequest & {
   readonly confirmation: PeriodBoundaryUpdateProposal;
@@ -70,7 +40,7 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function parseStatus(value: unknown): PeriodStatus | null {
+function parseStatus(value: unknown): PeriodSnapshot["status"] | null {
   return value === "active" || value === "closed" ? value : null;
 }
 

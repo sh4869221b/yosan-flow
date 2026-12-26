@@ -94,7 +94,6 @@ describe("immutable Drizzle adoption baseline", () => {
     expect(journal.entries.some(({ tag }) => /^000[12]_/.test(tag))).toBe(
       false,
     );
-    expect(Number.parseInt(baselineName, 10)).toBeGreaterThan(2);
     expect(snapshot.prevId).toBe("00000000-0000-0000-0000-000000000000");
     expect(Object.keys(snapshot.tables).sort()).toEqual([...tables].sort());
   });

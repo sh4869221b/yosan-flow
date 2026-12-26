@@ -10,6 +10,7 @@ import {
   type BudgetPeriodRepository,
   type LinkedPeriodBoundaryUpdateCommand,
 } from "#lib/server/db/budget-period-repository.ts";
+import { budgetPeriodRecordsMatch } from "#lib/server/db/budget-period-row-mapper.ts";
 import { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
 import {
   decidePeriodBoundaryUpdate,
@@ -25,7 +26,6 @@ import {
   PeriodUpdateConflictError,
   type PeriodBoundaryAfter,
   type PeriodBoundaryUpdateProposal,
-  type PeriodSnapshot,
   type PeriodUpdateRequest,
 } from "#lib/server/services/period-update/period-update-types.ts";
 
@@ -56,19 +56,6 @@ type PeriodUpdateServiceDependencies = {
   readonly nowIso: () => string;
 };
 
-function snapshotsMatch(left: PeriodSnapshot, right: PeriodSnapshot): boolean {
-  return (
-    left.id === right.id &&
-    left.startDate === right.startDate &&
-    left.endDate === right.endDate &&
-    left.budgetYen === right.budgetYen &&
-    left.status === right.status &&
-    left.predecessorPeriodId === right.predecessorPeriodId &&
-    left.createdAt === right.createdAt &&
-    left.updatedAt === right.updatedAt
-  );
-}
-
 function afterValuesMatch(
   left: PeriodBoundaryAfter,
   right: PeriodBoundaryAfter,
@@ -87,9 +74,9 @@ function proposalsMatch(
 ): boolean {
   return (
     left.editedPeriodId === right.editedPeriodId &&
-    snapshotsMatch(left.previous.before, right.previous.before) &&
+    budgetPeriodRecordsMatch(left.previous.before, right.previous.before) &&
     afterValuesMatch(left.previous.after, right.previous.after) &&
-    snapshotsMatch(left.next.before, right.next.before) &&
+    budgetPeriodRecordsMatch(left.next.before, right.next.before) &&
     afterValuesMatch(left.next.after, right.next.after)
   );
 }

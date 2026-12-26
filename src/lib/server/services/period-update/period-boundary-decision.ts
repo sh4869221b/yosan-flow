@@ -55,7 +55,6 @@ function resolveForwardPair(
     return null;
   if (successors.length > 1) throw new PeriodMultipleSuccessorsError();
   const successor = successors[0];
-  if (!successor) return null;
   if (
     requested.endDate > target.endDate &&
     requested.endDate < successor.startDate

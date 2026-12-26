@@ -1,7 +1,4 @@
-import {
-  getNextPeriodStartDate,
-  isDateWithinPeriod,
-} from "#lib/server/domain/budget-period.ts";
+import { getNextPeriodStartDate } from "#lib/server/domain/budget-period.ts";
 import { PeriodValidationError } from "#lib/server/db/budget-period-types.ts";
 
 type BudgetPeriodLike = {
@@ -39,14 +36,8 @@ export function assertPeriodHasNoOverlap(
     }
 
     const overlaps =
-      isDateWithinPeriod(
-        target.startDate,
-        current.startDate,
-        current.endDate,
-      ) ||
-      isDateWithinPeriod(target.endDate, current.startDate, current.endDate) ||
-      isDateWithinPeriod(current.startDate, target.startDate, target.endDate) ||
-      isDateWithinPeriod(current.endDate, target.startDate, target.endDate);
+      target.startDate <= current.endDate &&
+      target.endDate >= current.startDate;
     if (overlaps) {
       throw new PeriodValidationError(
         "PERIOD_OVERLAP",

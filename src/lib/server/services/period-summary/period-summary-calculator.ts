@@ -3,6 +3,7 @@ import type {
   BudgetPeriodRecord,
   BudgetPeriodRepository,
 } from "#lib/server/db/budget-period-repository.ts";
+import { PeriodNotFoundError } from "#lib/server/db/budget-period-types.ts";
 import { isDateWithinPeriod } from "#lib/server/domain/budget-period.ts";
 import { toEffectError } from "#lib/server/effect/runtime.ts";
 import { formatJstDate } from "#lib/server/time/jst-format.ts";
@@ -11,14 +12,7 @@ import { getDateIndex, getDateRange, mapDateRange } from "./date-range";
 import { buildFoodPaceSummary, type FoodPaceSummary } from "./food-pace";
 import { createFoodPaceRecommender } from "./recommendations";
 
-export class PeriodNotFoundError extends Error {
-  readonly code = "PERIOD_NOT_FOUND";
-
-  constructor(periodId: string) {
-    super(`Period not found: ${periodId}`);
-    this.name = "PeriodNotFoundError";
-  }
-}
+export { PeriodNotFoundError };
 
 type PeriodDailyRow = {
   date: string;

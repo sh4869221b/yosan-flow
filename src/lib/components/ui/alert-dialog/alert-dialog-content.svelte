@@ -6,8 +6,6 @@
     dialogSurface,
   } from "#lib/components/ui/dialog/dialog-surface.ts";
   import AlertDialogOverlay from "./alert-dialog-overlay.svelte";
-  import AlertDialogPortal from "./alert-dialog-portal.svelte";
-  import type { ComponentProps } from "svelte";
 
   let {
     ref = $bindable(null),
@@ -16,15 +14,12 @@
     portalProps,
     ...restProps
   }: Omit<AlertDialogPrimitive.ContentProps, "child"> & {
-    portalProps?: Omit<
-      ComponentProps<typeof AlertDialogPortal>,
-      "child" | "children"
-    >;
+    portalProps?: Omit<AlertDialogPrimitive.PortalProps, "child" | "children">;
     overlayClass?: string;
   } = $props();
 </script>
 
-<AlertDialogPortal {...portalProps}>
+<AlertDialogPrimitive.Portal {...portalProps}>
   <AlertDialogOverlay class={overlayClass} />
   <AlertDialogPrimitive.Content
     bind:ref
@@ -37,4 +32,4 @@
     )}
     {...restProps}
   />
-</AlertDialogPortal>
+</AlertDialogPrimitive.Portal>

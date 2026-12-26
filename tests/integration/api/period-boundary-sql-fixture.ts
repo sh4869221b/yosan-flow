@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import type { BudgetPeriodRepository } from "#lib/server/db/budget-period-repository.ts";
 import type {
   BudgetPeriodRecord,
   LinkedPeriodBoundaryUpdateCommand,
@@ -67,3 +69,16 @@ export const earlierBoundary: LinkedPeriodBoundaryUpdateCommand = {
     after: { ...successor, startDate: "2026-07-20" },
   },
 };
+
+export async function readPair(
+  repository: BudgetPeriodRepository,
+): Promise<readonly [BudgetPeriodRecord, BudgetPeriodRecord]> {
+  const targetRecord = await Effect.runPromise(repository.findById(target.id));
+  const successorRecord = await Effect.runPromise(
+    repository.findById(successor.id),
+  );
+  if (!targetRecord || !successorRecord) {
+    throw new Error("period persistence fixture lost its linked pair");
+  }
+  return [targetRecord, successorRecord];
+}

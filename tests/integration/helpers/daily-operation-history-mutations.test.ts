@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SAFE_YEN } from "#lib/server/domain/yen.ts";
+import { runApiEffect } from "#lib/server/effect/runtime.ts";
+import { createD1DailyHistoryRepository } from "#lib/server/db/daily-history-d1-repository.ts";
+import { createD1DailyTotalRepository } from "#lib/server/db/daily-total-repository.ts";
+import { createDrizzleD1Database } from "#lib/server/db/client.ts";
+import { buildDailyEntryStatements } from "#lib/server/db/day-entry-write-sql.ts";
+import { createPeriodAwareD1Fake } from "./period-d1-fake";
 import { applyDailyOperationHistoryMutation } from "./period-d1-fake-modules/daily-operation-history-mutations";
 import { applySqlMutation } from "./period-d1-fake-modules/sql-dispatch";
 import {
@@ -13,13 +18,10 @@ import type {
 
 const PERIOD_ID = "period-a";
 const DATE = "2026-04-20";
-const UPDATE_SQL = "UPDATE daily_operation_histories_v2 SET input_yen = ?";
-const INSERT_SQL =
-  "INSERT INTO daily_operation_histories_v2 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+const UPDATE_SQL =
+  "UPDATE daily_operation_histories_v2 SET input_yen = ?, memo = ? WHERE ((daily_operation_histories_v2.budget_period_id = ? AND daily_operation_histories_v2.date = ?) AND daily_operation_histories_v2.id = ?)";
 const REPLAY_SQL =
   "WITH RECURSIVE replay_writes AS (SELECT 1) UPDATE daily_operation_histories_v2 SET before_total_yen = replay_writes.before_total_yen FROM replay_writes";
-const COMPUTED_INSERT_SQL =
-  "INSERT INTO daily_operation_histories_v2 SELECT coalesce(daily_totals.total_used_yen, 0) FROM budget_periods LEFT JOIN daily_totals";
 
 function historyRow(
   overrides: Partial<DailyOperationHistoryRow>,
@@ -108,84 +110,69 @@ describe("applyDailyOperationHistoryMutation", () => {
     ]);
   });
 
-  it("inserts direct and computed rows, and preserves duplicate rollback surface", () => {
-    const state = createPeriodAwareD1FakeState();
-    state.dailyTotals.set(
-      toDailyTotalKey(DATE, PERIOD_ID),
-      dailyTotalRow({ total_used_yen: 1000 }),
-    );
-    applyDailyOperationHistoryMutation(
-      INSERT_SQL,
-      [
-        "direct",
-        PERIOD_ID,
-        DATE,
-        "overwrite",
-        900,
-        100,
-        900,
-        null,
-        "2026-04-20T00:09:00.000Z",
+  it("inserts computed rows and rolls back a batch on duplicate IDs", async () => {
+    const now = "2026-04-20T00:11:00.000Z";
+    const db = createPeriodAwareD1Fake([], {
+      periods: [
+        {
+          id: PERIOD_ID,
+          start_date: "2026-04-01",
+          end_date: "2026-04-30",
+          budget_yen: 1000,
+          status: "active",
+          predecessor_period_id: null,
+          created_at: now,
+          updated_at: now,
+        },
       ],
-      state,
-    );
-    const snapshot = state.snapshot();
-    expect(() =>
-      applyDailyOperationHistoryMutation(
-        INSERT_SQL,
-        ["direct", PERIOD_ID, DATE, "add", 1, 0, 1, "dup", "2026"],
-        state,
-      ),
-    ).toThrow(
+      totalDates: { [PERIOD_ID]: [DATE] },
+    });
+    const database = createDrizzleD1Database(db);
+    const statements = (id: string) =>
+      buildDailyEntryStatements(database, {
+        mode: "add",
+        total: {
+          budgetPeriodId: PERIOD_ID,
+          date: DATE,
+          yearMonth: "2026-04",
+          totalUsedYen: 250,
+          nowIso: now,
+        },
+        history: {
+          id,
+          budgetPeriodId: PERIOD_ID,
+          date: DATE,
+          operationType: "add",
+          inputYen: 250,
+          memo: "add memo",
+          createdAt: now,
+        },
+      });
+    await db.batch(statements("computed-add"));
+    await expect(
+      db.batch([...statements("rolled-back"), ...statements("computed-add")]),
+    ).rejects.toThrow(
       "D1_ERROR: UNIQUE constraint failed: daily_operation_histories_v2.id",
     );
-    state.restore(snapshot);
-    applyDailyOperationHistoryMutation(
-      COMPUTED_INSERT_SQL,
-      [
-        "computed-add",
-        PERIOD_ID,
-        DATE,
-        "add",
-        250,
-        MAX_SAFE_YEN,
-        MAX_SAFE_YEN,
-        MAX_SAFE_YEN + 1,
-        PERIOD_ID,
-        DATE,
-        MAX_SAFE_YEN,
-        250,
-        PERIOD_ID,
-        DATE,
-        MAX_SAFE_YEN,
-        MAX_SAFE_YEN,
-        MAX_SAFE_YEN,
-        250,
-        "add memo",
-        "2026-04-20T00:11:00.000Z",
+    const history = await runApiEffect(
+      createD1DailyHistoryRepository({ db }).listHistoriesByDate(
         DATE,
         PERIOD_ID,
-        DATE,
-        DATE,
-      ],
-      state,
+      ),
     );
-
-    expect(state.dailyOperationHistories).toMatchObject([
-      {
-        id: "direct",
-        operation_type: "overwrite",
-        before_total_yen: 100,
-        after_total_yen: 900,
-        memo: null,
-      },
+    expect(history).toMatchObject([
       {
         id: "computed-add",
-        before_total_yen: 1000,
-        after_total_yen: 1250,
+        beforeTotalYen: 1,
+        afterTotalYen: 251,
         memo: "add memo",
       },
     ]);
+    await expect(
+      runApiEffect(
+        createD1DailyTotalRepository({ db }).listByPeriodId(PERIOD_ID),
+      ),
+    ).resolves.toMatchObject([{ totalUsedYen: 251 }]);
   });
 
   it("updates daily totals after history mutation through SQL dispatch", () => {

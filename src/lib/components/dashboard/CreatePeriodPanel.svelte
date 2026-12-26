@@ -11,8 +11,8 @@
   type Props = {
     variant: "empty-state" | "secondary-action";
     controller: Controller;
-    onSubmit?: () => void;
-    onRetry?: () => void;
+    onSubmit: () => void;
+    onRetry: () => void;
     onCancel?: () => void;
   };
 
@@ -118,8 +118,7 @@
       void tick().then(() => focusField(`${prefix}-id`));
       return;
     }
-    if (onSubmit) onSubmit();
-    else controller.createInitialPeriod();
+    onSubmit();
   }
 
   async function cancel(): Promise<void> {
@@ -142,8 +141,7 @@
       !controller.createdRefreshPending
     )
       return;
-    if (onRetry) onRetry();
-    else controller.refreshCreatedPeriod();
+    onRetry();
   }
 </script>
 

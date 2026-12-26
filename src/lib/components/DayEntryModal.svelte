@@ -7,30 +7,12 @@
   import DayEntryForm from "#lib/components/day-entry/DayEntryForm.svelte";
   import HistoryPanel from "#lib/components/HistoryPanel.svelte";
   import type { DayEntryCloseReason } from "#lib/dashboard/controller-types.ts";
-  import type { HistoryActionResult } from "#lib/dashboard/types.ts";
-
-  type HistoryItem = {
-    id: string;
-    date: string;
-    operationType: "add" | "overwrite";
-    inputYen: number;
-    beforeTotalYen: number;
-    afterTotalYen: number;
-    memo: string | null;
-    createdAt: string;
-  };
-
-  type SavePayload = {
-    date: string;
-    inputYen: number;
-    memo: string;
-  };
-
-  type UpdateHistoryPayload = {
-    historyId: string;
-    inputYen: number;
-    memo: string;
-  };
+  import type {
+    HistoryActionResult,
+    HistoryItem,
+    SubmitDayEntryPayload,
+    UpdateHistoryPayload,
+  } from "#lib/dashboard/types.ts";
 
   type Props = {
     isOpen?: boolean;
@@ -52,7 +34,7 @@
     previewError?: string | null;
     close?: (_reason: DayEntryCloseReason) => void;
     onCloseAutoFocus?: (_event: Event) => void;
-    save?: (_payload: SavePayload) => void;
+    save?: (_payload: SubmitDayEntryPayload) => void;
     retryHistory?: (_date: string) => Promise<HistoryActionResult>;
     updateHistory?: (
       _payload: UpdateHistoryPayload,
@@ -101,10 +83,6 @@
     dialogTitle?.focus();
   }
 
-  function handleCloseAutoFocus(event: Event): void {
-    onCloseAutoFocus(event);
-  }
-
   function handleEscapeKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !saving) {
       return;
@@ -129,7 +107,7 @@
       class="day-entry-content"
       data-testid="day-entry-modal"
       onOpenAutoFocus={handleOpenAutoFocus}
-      onCloseAutoFocus={handleCloseAutoFocus}
+      {onCloseAutoFocus}
       onEscapeKeydown={handleEscapeKeydown}
       onInteractOutside={preventOutsideDismissal}
     >

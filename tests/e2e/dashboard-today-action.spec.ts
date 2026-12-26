@@ -5,7 +5,12 @@ import {
   saveDayEntrySuccessfully,
   seedCurrentPeriod,
 } from "./dashboard-day-entry-helpers";
-import { addDays, getBaseUrl, waitForDashboardReady } from "./dashboard-shared";
+import {
+  addDays,
+  getBaseUrl,
+  waitForDashboardReady,
+  expectNoHorizontalOverflow,
+} from "./dashboard-shared";
 
 configureDashboardDayEntryE2E();
 
@@ -38,11 +43,7 @@ for (const width of [320, 1280]) {
     await saveDayEntrySuccessfully({ page, modal, periodId, date: todayDate });
     await expect(action).toBeFocused();
     await expect(page.getByTestId("today-food-used")).toHaveText("500 円");
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoHorizontalOverflow(page);
   });
 }
 
