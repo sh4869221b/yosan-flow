@@ -71,7 +71,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.2.2",
-    "tailwind-variants": "^4.2.1"
+    "tailwind-variants": "^4.2.2"
   },
   "imports": {
     "#lib/*": "./src/lib/*"
