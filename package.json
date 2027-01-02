@@ -70,7 +70,7 @@
     "bits-ui": "^2.24.4",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
-    "effect": "^4.2.2",
+    "effect": "^4.2.3",
     "tailwind-variants": "^4.2.2"
   },
   "imports": {
